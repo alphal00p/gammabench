@@ -1,0 +1,2647 @@
+{
+  "contracts": {
+    "fixed-point-integrand-v1": {
+      "description": "Finite nonzero integrands agree within the declared tolerance across revisions and requested evaluators",
+      "excluded": [
+        "CLI compilation",
+        "Point caching",
+        "Event processing"
+      ],
+      "included": [
+        "Fresh generated state",
+        "Declared evaluator implementations",
+        "Fixed-point numerical validation"
+      ]
+    }
+  },
+  "created_at": "2026-11-30T20:29:06.239826+00:00",
+  "host": {
+    "available_affinity": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "cpu": "x86_64",
+    "cpu_count": 4,
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "exclusive_cpu_reservation": false,
+    "hostname": "ip-10-0-143-19",
+    "load_average_start": [
+      1.0,
+      1.00537109375,
+      0.8330078125
+    ],
+    "machine": "x86_64",
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.42",
+    "python": "3.13.15",
+    "python_executable": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3",
+    "python_sha256": "8b1577236d1a77db304db9fa3515423c3edf836b20ef8102215d77e8f35b3489",
+    "runner_image": "20261122.23.1",
+    "selected_affinity": null,
+    "shared_host": true
+  },
+  "id": "gammaloop-1f10da2e019295071f48f536805c528b468041ef-46502592060-1-gl1-evaluator-guards-discovery",
+  "metadata": {
+    "definitions": {
+      "benchmark.definition_version": {
+        "label": "Definition version",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "benchmark.id": {
+        "label": "Benchmark ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.cache": {
+        "label": "Cache regime",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "cold",
+          "warm",
+          "disabled",
+          "mixed"
+        ]
+      },
+      "capture.date": {
+        "label": "Capture date",
+        "scope": "capture",
+        "semantic": false,
+        "type": "date"
+      },
+      "capture.duration": {
+        "label": "Capture duration",
+        "min": 0,
+        "scope": "capture",
+        "semantic": false,
+        "type": "quantity",
+        "unit": "s",
+        "units": [
+          {
+            "factor": 1e-09,
+            "id": "ns",
+            "label": "ns"
+          },
+          {
+            "factor": 1e-06,
+            "id": "us",
+            "label": "us"
+          },
+          {
+            "factor": 0.001,
+            "id": "ms",
+            "label": "ms"
+          },
+          {
+            "factor": 1,
+            "id": "s",
+            "label": "s"
+          },
+          {
+            "factor": 60,
+            "id": "min",
+            "label": "min"
+          }
+        ]
+      },
+      "capture.host": {
+        "label": "Host",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.id": {
+        "label": "Capture ID",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.origin": {
+        "label": "Capture origin",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "measured",
+          "historical-import"
+        ]
+      },
+      "capture.source_revision": {
+        "label": "Measured source revision",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.status": {
+        "label": "Case capture status",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "completed",
+          "failed",
+          "partial",
+          "imported",
+          "planned",
+          "unsupported",
+          "censored",
+          "timeout",
+          "invalid",
+          "not-measured",
+          "censored_timeout"
+        ]
+      },
+      "capture.threads": {
+        "integer": true,
+        "label": "Declared worker threads",
+        "min": 1,
+        "scope": "capture",
+        "semantic": false,
+        "type": "number"
+      },
+      "capture.validation": {
+        "label": "Qualification",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "passed",
+          "failed",
+          "unqualified"
+        ]
+      },
+      "case.id": {
+        "label": "Case ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.source_tool": {
+        "label": "Measured source binding",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.status": {
+        "label": "Way status",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "active",
+          "experimental",
+          "retired"
+        ]
+      },
+      "implementation.tool": {
+        "label": "Tool",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.tool_label": {
+        "label": "Tool label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.version": {
+        "label": "Version",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.version_label": {
+        "label": "Version label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.way": {
+        "label": "Way",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.way_label": {
+        "label": "Way label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "integration.absolute_accuracy": {
+        "label": "Target absolute accuracy",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.dimension": {
+        "integer": true,
+        "label": "Integration dimension",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.relative_accuracy": {
+        "label": "Target relative accuracy",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.samples": {
+        "integer": true,
+        "label": "Integration sample budget",
+        "min": 1,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "numeric.batch_size": {
+        "integer": true,
+        "label": "Sample batch size",
+        "min": 1,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "numeric.precision": {
+        "label": "Numeric precision",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "f32",
+          "f64",
+          "f128",
+          "arb",
+          "mixed",
+          "exact"
+        ]
+      },
+      "operation": {
+        "label": "Operation",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "diagram-generation",
+          "integrand-generation",
+          "symbolic-simplification",
+          "tensor-contraction",
+          "code-generation",
+          "evaluator-construction",
+          "evaluator-compilation",
+          "sample-evaluation",
+          "integration",
+          "vacuum-evaluation",
+          "renormalization",
+          "event-processing",
+          "drawing",
+          "workspace-build",
+          "serialization",
+          "end-to-end",
+          "vector-transform",
+          "vector-sort",
+          "integer-sum"
+        ]
+      },
+      "physics.external_legs": {
+        "integer": true,
+        "label": "External legs",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.kind": {
+        "label": "Physics object",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "amplitude",
+          "cross-section",
+          "vacuum",
+          "correlator"
+        ]
+      },
+      "physics.kinematics": {
+        "label": "Kinematic regime",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "physical",
+          "euclidean",
+          "off-shell",
+          "vacuum",
+          "mixed"
+        ]
+      },
+      "physics.loops.amplitude": {
+        "integer": true,
+        "label": "Amplitude loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.loops.fermion": {
+        "integer": true,
+        "label": "Closed fermion loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.loops.forward": {
+        "integer": true,
+        "label": "Forward-graph loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.mass_regime": {
+        "label": "Mass regime",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "massless",
+          "massive",
+          "mixed"
+        ]
+      },
+      "physics.model": {
+        "label": "Model",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "physics.observable": {
+        "label": "Physical observable",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "physics.order.qcd": {
+        "integer": true,
+        "label": "QCD perturbative order",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.order.qed": {
+        "integer": true,
+        "label": "QED perturbative order",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.problem_id": {
+        "label": "Shared physics problem",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "physics.process": {
+        "label": "Process specification",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "problem.id": {
+        "label": "Shared problem ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "purpose": {
+        "label": "Purpose",
+        "scope": "workload",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "performance",
+          "regression",
+          "scaling",
+          "correctness",
+          "capability",
+          "diagnostic",
+          "illustrative",
+          "smoke",
+          "stress",
+          "representative"
+        ]
+      },
+      "target": {
+        "label": "Workload target",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "process",
+          "diagram",
+          "graph",
+          "integrand",
+          "expression",
+          "point",
+          "sample-batch",
+          "integration-run",
+          "kernel",
+          "build",
+          "drawing"
+        ]
+      },
+      "topic": {
+        "label": "Topic",
+        "scope": "workload",
+        "semantic": false,
+        "type": "tags",
+        "values": [
+          "graphs",
+          "integrands",
+          "algebra",
+          "tensors",
+          "evaluation",
+          "integration",
+          "renormalization",
+          "uv",
+          "ir",
+          "thresholds",
+          "sampling",
+          "events",
+          "drawing",
+          "builds",
+          "serialization",
+          "framework",
+          "numerators",
+          "color",
+          "spin",
+          "stability"
+        ]
+      },
+      "workload.element_type": {
+        "label": "Element type",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "workload.items": {
+        "integer": true,
+        "label": "Workload items",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      }
+    },
+    "metrics": {},
+    "schema_version": 1,
+    "tasks": {},
+    "values": {
+      "implementation.tool": "gammaloop",
+      "implementation.tool_label": "GammaLoop",
+      "implementation.way": "native",
+      "implementation.way_label": "Native"
+    },
+    "vocabulary_version": 1
+  },
+  "metrics": {
+    "evaluator_build_seconds.Iterative": {
+      "direction": "lower",
+      "result_field": "metrics.evaluator_build_seconds.Iterative",
+      "scope": "Native evaluator construction stages summed over stacks",
+      "unit": "s"
+    },
+    "evaluator_build_seconds.SingleParametric": {
+      "direction": "lower",
+      "result_field": "metrics.evaluator_build_seconds.SingleParametric",
+      "scope": "Native evaluator construction stages summed over stacks",
+      "unit": "s"
+    },
+    "evaluator_build_seconds.Summed": {
+      "direction": "lower",
+      "result_field": "metrics.evaluator_build_seconds.Summed",
+      "scope": "Native evaluator construction stages summed over stacks",
+      "unit": "s"
+    },
+    "evaluator_build_seconds.SummedFunctionMap": {
+      "direction": "lower",
+      "result_field": "metrics.evaluator_build_seconds.SummedFunctionMap",
+      "scope": "Native evaluator construction stages summed over stacks",
+      "unit": "s"
+    },
+    "generation_peak_ram_bytes": {
+      "direction": "lower",
+      "result_field": "metrics.generation_peak_ram_bytes",
+      "scope": "Native whole-generation peak RAM",
+      "unit": "bytes"
+    },
+    "generation_seconds": {
+      "direction": "lower",
+      "result_field": "metrics.generation_seconds",
+      "scope": "Hyperfine 2.0.0 complete generation CLI process including import and state save",
+      "unit": "s"
+    },
+    "warm_runtime_seconds_per_sample.Iterative": {
+      "direction": "lower",
+      "result_field": "metrics.warm_runtime_seconds_per_sample.Iterative",
+      "scope": "Mean native warmed seconds per sample over the fixed corpus; ten warmup samples excluded",
+      "unit": "s/sample"
+    },
+    "warm_runtime_seconds_per_sample.SingleParametric": {
+      "direction": "lower",
+      "result_field": "metrics.warm_runtime_seconds_per_sample.SingleParametric",
+      "scope": "Mean native warmed seconds per sample over the fixed corpus; ten warmup samples excluded",
+      "unit": "s/sample"
+    },
+    "warm_runtime_seconds_per_sample.Summed": {
+      "direction": "lower",
+      "result_field": "metrics.warm_runtime_seconds_per_sample.Summed",
+      "scope": "Mean native warmed seconds per sample over the fixed corpus; ten warmup samples excluded",
+      "unit": "s/sample"
+    },
+    "warm_runtime_seconds_per_sample.SummedFunctionMap": {
+      "direction": "lower",
+      "result_field": "metrics.warm_runtime_seconds_per_sample.SummedFunctionMap",
+      "scope": "Mean native warmed seconds per sample over the fixed corpus; ten warmup samples excluded",
+      "unit": "s/sample"
+    }
+  },
+  "origin": "measured",
+  "provenance": {
+    "adapter_sha256": "49f2464edac5fdbcece6216fe2cc1ad37ede7ad5d2f0375ca325526926dadb34",
+    "build": {
+      "baseline": {
+        "context": {
+          "cargo_lock_sha256": "35b443609a179f705d10a816756c2f62d442442e45ba0cf603c0fbeaf3034cb6",
+          "flake_lock_sha256": "e10c5893b513d4c7120d841b47fbfddffb3ac4f1f5cb46a18c0f7542cbde8534",
+          "profiles": {
+            "bench": {
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "ci-optim": {
+              "debug": false,
+              "inherits": "dev-optim"
+            },
+            "dev": {
+              "package": {
+                "symbolica": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "dev-optim": {
+              "inherits": "dev",
+              "opt-level": 2,
+              "package": {
+                "*": {
+                  "opt-level": 3
+                },
+                "gammaloop-api": {
+                  "opt-level": 2
+                },
+                "gammaloop-workspace-hack": {
+                  "opt-level": 3
+                },
+                "gammalooprs": {
+                  "opt-level": 2
+                },
+                "symbolica": {
+                  "opt-level": 3
+                }
+              }
+            },
+            "docs": {
+              "debug": false,
+              "inherits": "dev"
+            },
+            "docs-watch": {
+              "debug": false,
+              "inherits": "dev",
+              "package": {
+                "*": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "profiling": {
+              "debug": true,
+              "inherits": "release",
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "release": {
+              "lto": "fat"
+            }
+          },
+          "system": "x86_64-linux"
+        },
+        "package": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0",
+        "store": {
+          "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0": {
+            "ca": null,
+            "deriver": "/nix/store/22z5sj9c6h79vr7ysvi0zh00sgqal2d6-gammaloop-api-0.1.0.drv",
+            "narHash": "sha256-ovvt2R+LUeMIy5vpNiVYS9tWiKTawHRXQL7zRMdFlHQ=",
+            "narSize": 448274120,
+            "references": [
+              "/nix/store/604gsr59rj7dzd0nrhp143rpvf7gyiaz-gcc-15.3.0-lib",
+              "/nix/store/h2zfif95rd1yyapkpc0brvvw369c3kd8-vendor-cargo-deps",
+              "/nix/store/lm3pknxi0ipypy3lxh1wmm8wvvavdwrn-glibc-2.42-84",
+              "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15",
+              "/nix/store/xc7n4p4acvk8amyq8qy42a6j8d2g4a5y-gammaloop-crate-gammaloop-api-build-0.1.0"
+            ],
+            "registrationTime": 1796069398,
+            "signatures": [
+              "nix-ci:HTqz8Wrg/yEEiKDOh+b+silGwFUBFKL8i1z7G4KoPgrcKHFOroeQUZh2pQUp5WfhuK8rLwL1koTU5CPU4VZmDw=="
+            ],
+            "storeDir": "/nix/store",
+            "ultimate": false,
+            "version": 1
+          }
+        }
+      },
+      "candidate": {
+        "context": {
+          "cargo_lock_sha256": "35b443609a179f705d10a816756c2f62d442442e45ba0cf603c0fbeaf3034cb6",
+          "flake_lock_sha256": "e10c5893b513d4c7120d841b47fbfddffb3ac4f1f5cb46a18c0f7542cbde8534",
+          "profiles": {
+            "bench": {
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "ci-optim": {
+              "debug": false,
+              "inherits": "dev-optim"
+            },
+            "dev": {
+              "package": {
+                "symbolica": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "dev-optim": {
+              "inherits": "dev",
+              "opt-level": 2,
+              "package": {
+                "*": {
+                  "opt-level": 3
+                },
+                "gammaloop-api": {
+                  "opt-level": 2
+                },
+                "gammaloop-workspace-hack": {
+                  "opt-level": 3
+                },
+                "gammalooprs": {
+                  "opt-level": 2
+                },
+                "symbolica": {
+                  "opt-level": 3
+                }
+              }
+            },
+            "docs": {
+              "debug": false,
+              "inherits": "dev"
+            },
+            "docs-watch": {
+              "debug": false,
+              "inherits": "dev",
+              "package": {
+                "*": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "profiling": {
+              "debug": true,
+              "inherits": "release",
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "release": {
+              "lto": "fat"
+            }
+          },
+          "system": "x86_64-linux"
+        },
+        "package": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0",
+        "store": {
+          "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0": {
+            "ca": null,
+            "deriver": "/nix/store/22z5sj9c6h79vr7ysvi0zh00sgqal2d6-gammaloop-api-0.1.0.drv",
+            "narHash": "sha256-ovvt2R+LUeMIy5vpNiVYS9tWiKTawHRXQL7zRMdFlHQ=",
+            "narSize": 448274120,
+            "references": [
+              "/nix/store/604gsr59rj7dzd0nrhp143rpvf7gyiaz-gcc-15.3.0-lib",
+              "/nix/store/h2zfif95rd1yyapkpc0brvvw369c3kd8-vendor-cargo-deps",
+              "/nix/store/lm3pknxi0ipypy3lxh1wmm8wvvavdwrn-glibc-2.42-84",
+              "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15",
+              "/nix/store/xc7n4p4acvk8amyq8qy42a6j8d2g4a5y-gammaloop-crate-gammaloop-api-build-0.1.0"
+            ],
+            "registrationTime": 1796069398,
+            "signatures": [
+              "nix-ci:HTqz8Wrg/yEEiKDOh+b+silGwFUBFKL8i1z7G4KoPgrcKHFOroeQUZh2pQUp5WfhuK8rLwL1koTU5CPU4VZmDw=="
+            ],
+            "storeDir": "/nix/store",
+            "ultimate": false,
+            "version": 1
+          }
+        }
+      }
+    },
+    "ci": {
+      "baseline": "ec662de827026ea07880c242937cb0f2816a4f29",
+      "candidate": "1f10da2e019295071f48f536805c528b468041ef",
+      "event": "push",
+      "framework_revision": "aa05a50c65e79f923a5616f7382b3efa0b71b492",
+      "pr": null,
+      "repository": "alphal00p/gammaloop",
+      "repository_url": "https://github.com/alphal00p/gammaloop",
+      "run_attempt": 1,
+      "run_id": 46502592060
+    },
+    "ci_gate": {
+      "identity": {
+        "baseline": {
+          "commit": "ec662de827026ea07880c242937cb0f2816a4f29",
+          "config_sha256": "19066b1f8381e111311babdc5c3f9b6ce9046d4c03e2a548bf466d7715a3af7b",
+          "corpus_sha256": "cd6093c6346fe102cbbf1e179eb0bcf5347a37ae0423ce22e2a300d523a2d7b6",
+          "fixture_sha256": "04d89fc2adc815d527fff881501a9ee7737c75b2192feb14b426d1924e4bc796"
+        },
+        "candidate": {
+          "commit": "1f10da2e019295071f48f536805c528b468041ef",
+          "config_sha256": "19066b1f8381e111311babdc5c3f9b6ce9046d4c03e2a548bf466d7715a3af7b",
+          "corpus_sha256": "cd6093c6346fe102cbbf1e179eb0bcf5347a37ae0423ce22e2a300d523a2d7b6",
+          "fixture_sha256": "04d89fc2adc815d527fff881501a9ee7737c75b2192feb14b426d1924e4bc796"
+        }
+      },
+      "phase": "discovery",
+      "policy": {
+        "budget_seconds": 240,
+        "correctness_tolerance": {
+          "absolute": 1e-14,
+          "relative": 1e-09
+        },
+        "metric_families": [
+          "evaluator_build_seconds",
+          "warm_runtime_seconds_per_sample"
+        ],
+        "output_groups": [
+          "SingleParametric",
+          "Iterative",
+          "SummedFunctionMap",
+          "Summed"
+        ],
+        "pairs": 5,
+        "reference_group": "SingleParametric",
+        "schema_version": 1,
+        "thresholds": {
+          "evaluator_build_seconds.Iterative": [
+            0.2,
+            0.1
+          ],
+          "evaluator_build_seconds.SingleParametric": [
+            0.2,
+            0.1
+          ],
+          "evaluator_build_seconds.Summed": [
+            0.2,
+            0.1
+          ],
+          "evaluator_build_seconds.SummedFunctionMap": [
+            0.2,
+            0.1
+          ],
+          "generation_peak_ram_bytes": [
+            0.2,
+            67108864
+          ],
+          "generation_seconds": [
+            0.2,
+            0.5
+          ],
+          "warm_runtime_seconds_per_sample.Iterative": [
+            0.15,
+            1e-06
+          ],
+          "warm_runtime_seconds_per_sample.SingleParametric": [
+            0.15,
+            1e-06
+          ],
+          "warm_runtime_seconds_per_sample.Summed": [
+            0.15,
+            1e-06
+          ],
+          "warm_runtime_seconds_per_sample.SummedFunctionMap": [
+            0.15,
+            1e-06
+          ]
+        }
+      },
+      "report": {
+        "certified_zero_components": 0,
+        "confirmation_required": 0,
+        "correctness_mismatches": 0,
+        "identity_mismatch": 0,
+        "invalid_input": 0,
+        "metrics": {
+          "evaluator_build_seconds.Iterative": {
+            "discovery": {
+              "absolute_threshold": 0.1,
+              "baseline_median": 0.120353519,
+              "candidate_median": 0.121258013,
+              "median_absolute_delta": 0.0010593579999999964,
+              "median_relative_delta": 0.008800821650833068,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.000334078705800012,
+              "paired_noise": 0.002862748524374816,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "evaluator_build_seconds.SingleParametric": {
+            "discovery": {
+              "absolute_threshold": 0.1,
+              "baseline_median": 0.079329013,
+              "candidate_median": 0.079982411,
+              "median_absolute_delta": 0.0009470329999999999,
+              "median_relative_delta": 0.011938040877931932,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.0009561035357999983,
+              "paired_noise": 0.012060248407761499,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "evaluator_build_seconds.Summed": {
+            "discovery": {
+              "absolute_threshold": 0.1,
+              "baseline_median": 0.056483418,
+              "candidate_median": 0.056996889,
+              "median_absolute_delta": 0.00029222900000000496,
+              "median_relative_delta": 0.005153527064618801,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.0006871139352000045,
+              "paired_noise": 0.012094042217754758,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "evaluator_build_seconds.SummedFunctionMap": {
+            "discovery": {
+              "absolute_threshold": 0.1,
+              "baseline_median": 0.058179426,
+              "candidate_median": 0.058473924,
+              "median_absolute_delta": 0.0001595009999999994,
+              "median_relative_delta": 0.002735189543074057,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.0005946204515999978,
+              "paired_noise": 0.010229868722951438,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "generation_peak_ram_bytes": {
+            "discovery": {
+              "absolute_threshold": 67108864,
+              "baseline_median": 131039232.0,
+              "candidate_median": 131461120.0,
+              "median_absolute_delta": 544768.0,
+              "median_relative_delta": 0.004157289322330504,
+              "pair_count": 5,
+              "paired_absolute_noise": 2611273.7279999997,
+              "paired_noise": 0.020559751658140255,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "generation_seconds": {
+            "discovery": {
+              "absolute_threshold": 0.5,
+              "baseline_median": 2.82997376,
+              "candidate_median": 2.848309099,
+              "median_absolute_delta": 0.01833533900000006,
+              "median_relative_delta": 0.0064789784481960044,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.008077550245800117,
+              "paired_noise": 0.00286139735738114,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "warm_runtime_seconds_per_sample.Iterative": {
+            "discovery": {
+              "absolute_threshold": 1e-06,
+              "baseline_median": 4.999102449926172e-05,
+              "candidate_median": 5.009491052476129e-05,
+              "median_absolute_delta": 1.219925531190753e-07,
+              "median_relative_delta": 0.002441173300872679,
+              "pair_count": 5,
+              "paired_absolute_noise": 1.4566160450444988e-07,
+              "paired_noise": 0.002917880278106903,
+              "relative_threshold": 0.15,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "warm_runtime_seconds_per_sample.SingleParametric": {
+            "discovery": {
+              "absolute_threshold": 1e-06,
+              "baseline_median": 7.392777774006923e-05,
+              "candidate_median": 7.521539854614122e-05,
+              "median_absolute_delta": 7.090126374330612e-07,
+              "median_relative_delta": 0.009497170818931977,
+              "pair_count": 5,
+              "paired_absolute_noise": 1.1608764463317617e-06,
+              "paired_noise": 0.015571322120171656,
+              "relative_threshold": 0.15,
+              "slower_pairs": 3,
+              "status": 0
+            },
+            "status": 0
+          },
+          "warm_runtime_seconds_per_sample.Summed": {
+            "discovery": {
+              "absolute_threshold": 1e-06,
+              "baseline_median": 4.833211022405635e-05,
+              "candidate_median": 4.84078238245531e-05,
+              "median_absolute_delta": 2.000455903182957e-07,
+              "median_relative_delta": 0.004138979022247025,
+              "pair_count": 5,
+              "paired_absolute_noise": 1.4353132682302029e-07,
+              "paired_noise": 0.0029713475047841876,
+              "relative_threshold": 0.15,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "warm_runtime_seconds_per_sample.SummedFunctionMap": {
+            "discovery": {
+              "absolute_threshold": 1e-06,
+              "baseline_median": 4.836626522258091e-05,
+              "candidate_median": 4.8502757415311314e-05,
+              "median_absolute_delta": 1.8766141946111525e-07,
+              "median_relative_delta": 0.003881497301937875,
+              "pair_count": 5,
+              "paired_absolute_noise": 1.1123436559671716e-07,
+              "paired_noise": 0.00234104584522391,
+              "relative_threshold": 0.15,
+              "slower_pairs": 3,
+              "status": 0
+            },
+            "status": 0
+          }
+        },
+        "schema_version": 2,
+        "status": 0,
+        "strict_correctness_mismatches": 0
+      }
+    },
+    "controller_source_sha256": "11de376e3ef092987ab5c78ad9d8368b01df7f57c356bdb98161a76365ba9774",
+    "workloads": {
+      "gl1-evaluator-guards": {
+        "sha256": "04d89fc2adc815d527fff881501a9ee7737c75b2192feb14b426d1924e4bc796"
+      }
+    }
+  },
+  "records": [
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/0/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/0/baseline/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "baseline",
+        "--commit",
+        "ec662de827026ea07880c242937cb0f2816a4f29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8788057075,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.120370352,
+        "evaluator_build_seconds.SingleParametric": 0.079329013,
+        "evaluator_build_seconds.Summed": 0.056245563,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058179426,
+        "generation_peak_ram_bytes": 128040960,
+        "generation_seconds": 2.828359179,
+        "warm_runtime_seconds_per_sample.Iterative": 4.997291797164222e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.358001337165792e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.8184883764447886e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.8347687725411616e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/0-baseline-generation.json",
+        "record": "records/0-baseline.json"
+      },
+      "repeat": 0,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.7927269369999999,
+          "generation_evaluator_symbolica_seconds": 0.314239074,
+          "generation_peak_ram_bytes": 128040960,
+          "generation_total_seconds": 2.7324201930000003,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              4.995920332111977e-05,
+              4.998663262216467e-05
+            ],
+            "SingleParametric": [
+              7.34104966024915e-05,
+              7.374953014082433e-05
+            ],
+            "Summed": [
+              4.8267599958919714e-05,
+              4.810216756997606e-05
+            ],
+            "SummedFunctionMap": [
+              4.8365637013720244e-05,
+              4.832973843710299e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              13665,
+              14977
+            ],
+            "SingleParametric": [
+              8830,
+              9399
+            ],
+            "Summed": [
+              15259,
+              14788
+            ],
+            "SummedFunctionMap": [
+              14589,
+              14837
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.120370352,
+            "SingleParametric": 0.079329013,
+            "Summed": 0.056245563,
+            "SummedFunctionMap": 0.058179426
+          },
+          "generation_peak_ram_bytes": 128040960,
+          "generation_seconds": 2.828359179,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 4.997291797164222e-05,
+            "SingleParametric": 7.358001337165792e-05,
+            "Summed": 4.8184883764447886e-05,
+            "SummedFunctionMap": 4.8347687725411616e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:06.241708+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/0/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/0/candidate/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "candidate",
+        "--commit",
+        "1f10da2e019295071f48f536805c528b468041ef"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8838152529,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.12142971,
+        "evaluator_build_seconds.SingleParametric": 0.080276046,
+        "evaluator_build_seconds.Summed": 0.057038575,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058739993,
+        "generation_peak_ram_bytes": 131469312,
+        "generation_seconds": 2.852142751,
+        "warm_runtime_seconds_per_sample.Iterative": 5.009491052476129e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.350602557314618e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.84078238245531e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.853534914487273e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/0-candidate-generation.json",
+        "record": "records/0-candidate.json"
+      },
+      "repeat": 0,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.810181526,
+          "generation_evaluator_symbolica_seconds": 0.317579329,
+          "generation_peak_ram_bytes": 131469312,
+          "generation_total_seconds": 2.7558938729999998,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.00649575322812e-05,
+              5.0124863517241385e-05
+            ],
+            "SingleParametric": [
+              7.335866409966026e-05,
+              7.365338704663211e-05
+            ],
+            "Summed": [
+              4.848018526835774e-05,
+              4.8335462380748467e-05
+            ],
+            "SummedFunctionMap": [
+              4.861957336892721e-05,
+              4.8451124920818245e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              13940,
+              14500
+            ],
+            "SingleParametric": [
+              8830,
+              9651
+            ],
+            "Summed": [
+              14742,
+              15204
+            ],
+            "SummedFunctionMap": [
+              14949,
+              15164
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.12142971,
+            "SingleParametric": 0.080276046,
+            "Summed": 0.057038575,
+            "SummedFunctionMap": 0.058739993
+          },
+          "generation_peak_ram_bytes": 131469312,
+          "generation_seconds": 2.852142751,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.009491052476129e-05,
+            "SingleParametric": 7.350602557314618e-05,
+            "Summed": 4.84078238245531e-05,
+            "SummedFunctionMap": 4.853534914487273e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:15.030665+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/1/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/1/candidate/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "candidate",
+        "--commit",
+        "1f10da2e019295071f48f536805c528b468041ef"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8943523686,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.120994403,
+        "evaluator_build_seconds.SingleParametric": 0.080833916,
+        "evaluator_build_seconds.Summed": 0.056570106,
+        "evaluator_build_seconds.SummedFunctionMap": 0.057903985,
+        "generation_peak_ram_bytes": 131461120,
+        "generation_seconds": 2.848309099,
+        "warm_runtime_seconds_per_sample.Iterative": 5.0184159662609284e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.536415477931108e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.853215581437464e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.859602568601185e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/1-candidate-generation.json",
+        "record": "records/1-candidate.json"
+      },
+      "repeat": 1,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.806994355,
+          "generation_evaluator_symbolica_seconds": 0.316416343,
+          "generation_peak_ram_bytes": 131461120,
+          "generation_total_seconds": 2.753140436,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.015497285703387e-05,
+              5.0213346468184704e-05
+            ],
+            "SingleParametric": [
+              7.532245916392663e-05,
+              7.540585039469554e-05
+            ],
+            "Summed": [
+              4.851165772289881e-05,
+              4.855265390585048e-05
+            ],
+            "SummedFunctionMap": [
+              4.851762969194569e-05,
+              4.867442168007801e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              14118,
+              15081
+            ],
+            "SingleParametric": [
+              8626,
+              9441
+            ],
+            "Summed": [
+              14461,
+              15394
+            ],
+            "SummedFunctionMap": [
+              15574,
+              15114
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.120994403,
+            "SingleParametric": 0.080833916,
+            "Summed": 0.056570106,
+            "SummedFunctionMap": 0.057903985
+          },
+          "generation_peak_ram_bytes": 131461120,
+          "generation_seconds": 2.848309099,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.0184159662609284e-05,
+            "SingleParametric": 7.536415477931108e-05,
+            "Summed": 4.853215581437464e-05,
+            "SummedFunctionMap": 4.859602568601185e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:23.869790+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/1/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/1/baseline/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "baseline",
+        "--commit",
+        "ec662de827026ea07880c242937cb0f2816a4f29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8741386338,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.119709712,
+        "evaluator_build_seconds.SingleParametric": 0.079052108,
+        "evaluator_build_seconds.Summed": 0.056483418,
+        "evaluator_build_seconds.SummedFunctionMap": 0.057780505,
+        "generation_peak_ram_bytes": 131137536,
+        "generation_seconds": 2.82997376,
+        "warm_runtime_seconds_per_sample.Iterative": 4.999102449926172e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.465514214187802e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.833211022405635e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.836626522258091e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/1-baseline-generation.json",
+        "record": "records/1-baseline.json"
+      },
+      "repeat": 1,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.795604191,
+          "generation_evaluator_symbolica_seconds": 0.313136305,
+          "generation_peak_ram_bytes": 131137536,
+          "generation_total_seconds": 2.735372864,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              4.9966152357805655e-05,
+              5.0015896640717784e-05
+            ],
+            "SingleParametric": [
+              7.463702909868787e-05,
+              7.467325518506818e-05
+            ],
+            "Summed": [
+              4.8201929444733994e-05,
+              4.8462291003378707e-05
+            ],
+            "SummedFunctionMap": [
+              4.832255981055481e-05,
+              4.840997063460701e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              14008,
+              14308
+            ],
+            "SingleParametric": [
+              8315,
+              9743
+            ],
+            "Summed": [
+              14394,
+              15159
+            ],
+            "SummedFunctionMap": [
+              14780,
+              14734
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.119709712,
+            "SingleParametric": 0.079052108,
+            "Summed": 0.056483418,
+            "SummedFunctionMap": 0.057780505
+          },
+          "generation_peak_ram_bytes": 131137536,
+          "generation_seconds": 2.82997376,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 4.999102449926172e-05,
+            "SingleParametric": 7.465514214187802e-05,
+            "Summed": 4.833211022405635e-05,
+            "SummedFunctionMap": 4.836626522258091e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:32.814434+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/2/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/2/baseline/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "baseline",
+        "--commit",
+        "ec662de827026ea07880c242937cb0f2816a4f29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8742892616,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.1221154,
+        "evaluator_build_seconds.SingleParametric": 0.080827812,
+        "evaluator_build_seconds.Summed": 0.05700227,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058603161,
+        "generation_peak_ram_bytes": 153354240,
+        "generation_seconds": 2.909471194,
+        "warm_runtime_seconds_per_sample.Iterative": 5.019160427337882e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.369343387889841e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.8380953536724346e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.8602817902456e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/2-baseline-generation.json",
+        "record": "records/2-baseline.json"
+      },
+      "repeat": 2,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.856555022,
+          "generation_evaluator_symbolica_seconds": 0.318662351,
+          "generation_peak_ram_bytes": 153354240,
+          "generation_total_seconds": 2.81353965,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.02023261901901e-05,
+              5.018088235656755e-05
+            ],
+            "SingleParametric": [
+              7.373368032809037e-05,
+              7.365318742970645e-05
+            ],
+            "Summed": [
+              4.8388951690548414e-05,
+              4.837295538290028e-05
+            ],
+            "SummedFunctionMap": [
+              4.870362111226448e-05,
+              4.850201469264752e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              13952,
+              14287
+            ],
+            "SingleParametric": [
+              8819,
+              9238
+            ],
+            "Summed": [
+              14324,
+              15005
+            ],
+            "SummedFunctionMap": [
+              13099,
+              14881
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.1221154,
+            "SingleParametric": 0.080827812,
+            "Summed": 0.05700227,
+            "SummedFunctionMap": 0.058603161
+          },
+          "generation_peak_ram_bytes": 153354240,
+          "generation_seconds": 2.909471194,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.019160427337882e-05,
+            "SingleParametric": 7.369343387889841e-05,
+            "Summed": 4.8380953536724346e-05,
+            "SummedFunctionMap": 4.8602817902456e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:41.556718+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/2/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/2/candidate/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "candidate",
+        "--commit",
+        "1f10da2e019295071f48f536805c528b468041ef"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8841662235,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.121238174,
+        "evaluator_build_seconds.SingleParametric": 0.079452921,
+        "evaluator_build_seconds.Summed": 0.056831047,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058090713,
+        "generation_peak_ram_bytes": 131096576,
+        "generation_seconds": 2.857651934,
+        "warm_runtime_seconds_per_sample.Iterative": 5.021534942024911e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.573755954572224e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.819709511525889e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.849606641550461e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/2-candidate-generation.json",
+        "record": "records/2-candidate.json"
+      },
+      "repeat": 2,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.8114901030000001,
+          "generation_evaluator_symbolica_seconds": 0.315733579,
+          "generation_peak_ram_bytes": 131096576,
+          "generation_total_seconds": 2.761983381,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.0270673718376794e-05,
+              5.0160025122121425e-05
+            ],
+            "SingleParametric": [
+              7.564513460494588e-05,
+              7.582998448649861e-05
+            ],
+            "Summed": [
+              4.816816445936467e-05,
+              4.822602577115311e-05
+            ],
+            "SummedFunctionMap": [
+              4.8465535630392265e-05,
+              4.852659720061695e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              13404,
+              14330
+            ],
+            "SingleParametric": [
+              8489,
+              9202
+            ],
+            "Summed": [
+              14872,
+              15194
+            ],
+            "SummedFunctionMap": [
+              15311,
+              15657
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.121238174,
+            "SingleParametric": 0.079452921,
+            "Summed": 0.056831047,
+            "SummedFunctionMap": 0.058090713
+          },
+          "generation_peak_ram_bytes": 131096576,
+          "generation_seconds": 2.857651934,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.021534942024911e-05,
+            "SingleParametric": 7.573755954572224e-05,
+            "Summed": 4.819709511525889e-05,
+            "SummedFunctionMap": 4.849606641550461e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:50.300331+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/3/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/3/candidate/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "candidate",
+        "--commit",
+        "1f10da2e019295071f48f536805c528b468041ef"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8887029739,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.121258013,
+        "evaluator_build_seconds.SingleParametric": 0.079982411,
+        "evaluator_build_seconds.Summed": 0.057005912,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058664889,
+        "generation_peak_ram_bytes": 130244608,
+        "generation_seconds": 2.835404075,
+        "warm_runtime_seconds_per_sample.Iterative": 5.005414083757193e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.521539854614122e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.82313644191313e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.8369534887897894e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/3-candidate-generation.json",
+        "record": "records/3-candidate.json"
+      },
+      "repeat": 3,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.797850581,
+          "generation_evaluator_symbolica_seconds": 0.317025442,
+          "generation_peak_ram_bytes": 130244608,
+          "generation_total_seconds": 2.740927767,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.00056334428423e-05,
+              5.0102648232301566e-05
+            ],
+            "SingleParametric": [
+              7.507050891325863e-05,
+              7.53602881790238e-05
+            ],
+            "Summed": [
+              4.821183870779718e-05,
+              4.8250890130465424e-05
+            ],
+            "SummedFunctionMap": [
+              4.8377852046993454e-05,
+              4.8361217728802334e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              13803,
+              14481
+            ],
+            "SingleParametric": [
+              8705,
+              9936
+            ],
+            "Summed": [
+              15278,
+              15122
+            ],
+            "SummedFunctionMap": [
+              15024,
+              14926
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.121258013,
+            "SingleParametric": 0.079982411,
+            "Summed": 0.057005912,
+            "SummedFunctionMap": 0.058664889
+          },
+          "generation_peak_ram_bytes": 130244608,
+          "generation_seconds": 2.835404075,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.005414083757193e-05,
+            "SingleParametric": 7.521539854614122e-05,
+            "Summed": 4.82313644191313e-05,
+            "SummedFunctionMap": 4.8369534887897894e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:29:59.142800+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/3/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/3/baseline/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "baseline",
+        "--commit",
+        "ec662de827026ea07880c242937cb0f2816a4f29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8990102768,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.120353519,
+        "evaluator_build_seconds.SingleParametric": 0.079033625,
+        "evaluator_build_seconds.Summed": 0.055991735,
+        "evaluator_build_seconds.SummedFunctionMap": 0.057812557,
+        "generation_peak_ram_bytes": 127938560,
+        "generation_seconds": 2.83130822,
+        "warm_runtime_seconds_per_sample.Iterative": 4.9779081290539023e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.392777774006923e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.790546456047568e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.810684691670555e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/3-baseline-generation.json",
+        "record": "records/3-baseline.json"
+      },
+      "repeat": 3,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.794093455,
+          "generation_evaluator_symbolica_seconds": 0.313285527,
+          "generation_peak_ram_bytes": 127938560,
+          "generation_total_seconds": 2.736629937,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              4.971770884313764e-05,
+              4.984045373794041e-05
+            ],
+            "SingleParametric": [
+              7.385254392398879e-05,
+              7.400301155614968e-05
+            ],
+            "Summed": [
+              4.787899110472345e-05,
+              4.793193801622792e-05
+            ],
+            "SummedFunctionMap": [
+              4.8081798879733005e-05,
+              4.813189495367809e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              14353,
+              15188
+            ],
+            "SingleParametric": [
+              8724,
+              10102
+            ],
+            "Summed": [
+              15317,
+              16394
+            ],
+            "SummedFunctionMap": [
+              15399,
+              15445
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.120353519,
+            "SingleParametric": 0.079033625,
+            "Summed": 0.055991735,
+            "SummedFunctionMap": 0.057812557
+          },
+          "generation_peak_ram_bytes": 127938560,
+          "generation_seconds": 2.83130822,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 4.9779081290539023e-05,
+            "SingleParametric": 7.392777774006923e-05,
+            "Summed": 4.790546456047568e-05,
+            "SummedFunctionMap": 4.810684691670555e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:30:08.030695+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/4/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/4/baseline/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "baseline",
+        "--commit",
+        "ec662de827026ea07880c242937cb0f2816a4f29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8891310775,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.119917168,
+        "evaluator_build_seconds.SingleParametric": 0.079439681,
+        "evaluator_build_seconds.Summed": 0.05670466,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058314423,
+        "generation_peak_ram_bytes": 131039232,
+        "generation_seconds": 2.829037142,
+        "warm_runtime_seconds_per_sample.Iterative": 5.030228940971178e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.449771744963418e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.835743903560114e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.8526312406075424e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/4-baseline-generation.json",
+        "record": "records/4-baseline.json"
+      },
+      "repeat": 4,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.79706091,
+          "generation_evaluator_symbolica_seconds": 0.314471771,
+          "generation_peak_ram_bytes": 131039232,
+          "generation_total_seconds": 2.734587033,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.032157857135283e-05,
+              5.0283000248070735e-05
+            ],
+            "SingleParametric": [
+              7.46394002420999e-05,
+              7.435603465716847e-05
+            ],
+            "Summed": [
+              4.832219946174369e-05,
+              4.83926786094586e-05
+            ],
+            "SummedFunctionMap": [
+              4.848715438908833e-05,
+              4.856547042306252e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              14409,
+              14621
+            ],
+            "SingleParametric": [
+              8729,
+              9577
+            ],
+            "Summed": [
+              14797,
+              14432
+            ],
+            "SummedFunctionMap": [
+              15686,
+              15375
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.119917168,
+            "SingleParametric": 0.079439681,
+            "Summed": 0.05670466,
+            "SummedFunctionMap": 0.058314423
+          },
+          "generation_peak_ram_bytes": 131039232,
+          "generation_seconds": 2.829037142,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.030228940971178e-05,
+            "SingleParametric": 7.449771744963418e-05,
+            "Summed": 4.835743903560114e-05,
+            "SummedFunctionMap": 4.8526312406075424e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:30:17.021658+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl1-evaluator-guards",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards-suite/fixture.json",
+        "--binary",
+        "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/4/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-46502592060-1/gl1-evaluator-guards/discovery/4/candidate/result.json",
+        "--deadline",
+        "1610.155934957",
+        "--side",
+        "candidate",
+        "--commit",
+        "1f10da2e019295071f48f536805c528b468041ef"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8942870212,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "803f5d73f101ca61f5a8717e509647df1786c99a99d27f6a8c871ea10d462fc2",
+        "fixture": "60ff5d23e102a3f2d1707da9bdc60f8949c8bb717e58cb2b80812873925979bd",
+        "input-0": "4bc9a0cb21e147ef8f4927b6d9276d3f18b7fb8c9cbc380034ac7192dc9994dd"
+      },
+      "metrics": {
+        "evaluator_build_seconds.Iterative": 0.121520167,
+        "evaluator_build_seconds.SingleParametric": 0.079741831,
+        "evaluator_build_seconds.Summed": 0.056996889,
+        "evaluator_build_seconds.SummedFunctionMap": 0.058473924,
+        "generation_peak_ram_bytes": 131584000,
+        "generation_seconds": 2.847440062,
+        "warm_runtime_seconds_per_sample.Iterative": 5.00239224790718e-05,
+        "warm_runtime_seconds_per_sample.SingleParametric": 7.389135287760539e-05,
+        "warm_runtime_seconds_per_sample.Summed": 4.846067407228189e-05,
+        "warm_runtime_seconds_per_sample.SummedFunctionMap": 4.8502757415311314e-05
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/4-candidate-generation.json",
+        "record": "records/4-candidate.json"
+      },
+      "repeat": 4,
+      "result": {
+        "metadata": {
+          "construction_orientation_counts": [
+            9
+          ],
+          "evaluator_build_counts": {
+            "Iterative": 1,
+            "SingleParametric": 1,
+            "Summed": 1,
+            "SummedFunctionMap": 1
+          },
+          "evaluator_count": 4,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 1.806502741,
+          "generation_evaluator_symbolica_seconds": 0.316833192,
+          "generation_peak_ram_bytes": 131584000,
+          "generation_total_seconds": 2.753215097,
+          "runtime_seconds_per_point": {
+            "Iterative": [
+              5.002679995702459e-05,
+              5.0021045001119016e-05
+            ],
+            "SingleParametric": [
+              7.379968368149528e-05,
+              7.398302207371552e-05
+            ],
+            "Summed": [
+              4.8443861032432125e-05,
+              4.847748711213166e-05
+            ],
+            "SummedFunctionMap": [
+              4.844601467687841e-05,
+              4.855950015374423e-05
+            ]
+          },
+          "samples_per_point": {
+            "Iterative": [
+              14106,
+              14643
+            ],
+            "SingleParametric": [
+              8603,
+              9543
+            ],
+            "Summed": [
+              15302,
+              16206
+            ],
+            "SummedFunctionMap": [
+              15774,
+              14821
+            ]
+          }
+        },
+        "metrics": {
+          "evaluator_build_seconds": {
+            "Iterative": 0.121520167,
+            "SingleParametric": 0.079741831,
+            "Summed": 0.056996889,
+            "SummedFunctionMap": 0.058473924
+          },
+          "generation_peak_ram_bytes": 131584000,
+          "generation_seconds": 2.847440062,
+          "warm_runtime_seconds_per_sample": {
+            "Iterative": 5.00239224790718e-05,
+            "SingleParametric": 7.389135287760539e-05,
+            "Summed": 4.846067407228189e-05,
+            "SummedFunctionMap": 4.8502757415311314e-05
+          }
+        },
+        "outputs": {
+          "Iterative": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.33117258458508014
+          ],
+          "SingleParametric": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508225
+          ],
+          "Summed": [
+            0.0,
+            -10.722969655176717,
+            0.0,
+            -0.33117258458508037
+          ],
+          "SummedFunctionMap": [
+            0.0,
+            -10.722969655176719,
+            0.0,
+            -0.3311725845850803
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-11-30T20:30:25.914031+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    }
+  ],
+  "schedule": {
+    "pairing_id": "gammaloop-1f10da2e019295071f48f536805c528b468041ef-46502592060-1-gl1-evaluator-guards-discovery",
+    "repeats": 5,
+    "selected_tasks": [
+      "baseline",
+      "candidate"
+    ],
+    "warmups": 0
+  },
+  "schema_version": 1,
+  "status": "completed",
+  "suite_id": "gammaloop-ci-gl1-evaluator-guards",
+  "tools": {
+    "baseline": {
+      "kind": "executable",
+      "path": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+      "sha256": "0dcf3ff8bf4a373b0e6a2d7743380eecf83a1d17b1ce04835215bda61f21c402",
+      "tool_path": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+      "version": "ec662de827026ea07880c242937cb0f2816a4f29"
+    },
+    "candidate": {
+      "kind": "executable",
+      "path": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+      "sha256": "0dcf3ff8bf4a373b0e6a2d7743380eecf83a1d17b1ce04835215bda61f21c402",
+      "tool_path": "/nix/store/y0rvd55m6z7ny2hpmql2q1qp1cr78kd4-gammaloop-api-0.1.0/bin/gammaloop",
+      "version": "1f10da2e019295071f48f536805c528b468041ef"
+    },
+    "hyperfine": {
+      "kind": "executable",
+      "path": "/nix/store/9ik81ccnqn0jlyx9qlcm767k1h09ydhd-hyperfine-2.0.0/bin/hyperfine",
+      "sha256": "9b06d88ff2c903bfb07c3c5608c1ca978ada941b0190039a50d73f6379b7363b",
+      "tool_path": "/nix/store/9ik81ccnqn0jlyx9qlcm767k1h09ydhd-hyperfine-2.0.0/bin/hyperfine",
+      "version": "2.0.0"
+    },
+    "python": {
+      "kind": "executable",
+      "path": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3",
+      "sha256": "8b1577236d1a77db304db9fa3515423c3edf836b20ef8102215d77e8f35b3489",
+      "tool_path": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+      "version": "3.13.15"
+    }
+  },
+  "validation": {
+    "equivalence": [],
+    "status": "passed",
+    "tasks": {
+      "baseline": {
+        "method": "numeric-tolerance-v1",
+        "reason": "",
+        "status": "passed"
+      },
+      "candidate": {
+        "method": "numeric-tolerance-v1",
+        "reason": "",
+        "status": "passed"
+      }
+    }
+  }
+}
