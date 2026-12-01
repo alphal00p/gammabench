@@ -355,7 +355,7 @@ def ingest(bundle, root, *, channel, current_head=None, expected=None):
     return {"status": "registered", "path": relative.as_posix()}
 
 
-def prepare_preview(source, checkout, main_root):
+def _prepare_preview(source, checkout, main_root):
     """Compose retained main and PR evidence without changing either archive."""
     registry = {
         "schema_version": 1,
@@ -366,6 +366,7 @@ def prepare_preview(source, checkout, main_root):
     }
     entries = {}
     proposals = []
+    local_prefixes = set()
     for root, proposed in ((main_root, False), (source, True)):
         catalog = validate_registry(
             json.loads((root / "web/benchmarks.json").read_text())
@@ -408,6 +409,8 @@ def prepare_preview(source, checkout, main_root):
                 else:
                     inventory(origin.parent)
                     shutil.copytree(origin.parent, target)
+                if proposed:
+                    local_prefixes.add(Path(analysis_path).parent.as_posix() + "/")
                 analysis = json.loads(origin.read_text())
                 for snapshot in analysis["snapshots"]:
                     identifier = snapshot["id"]
@@ -422,15 +425,80 @@ def prepare_preview(source, checkout, main_root):
                             raise ValueError("Conflicting retained snapshot in preview")
                     else:
                         shutil.copytree(original, copied)
-                    if proposed and identifier not in proposals:
-                        proposals.append(identifier)
+                    if proposed:
+                        local_prefixes.add(relative + "/")
+                        if identifier not in proposals:
+                            proposals.append(identifier)
                 if analysis_path not in retained["analyses"]:
                     retained["analyses"].append(analysis_path)
                     retained["reports"].append(report_path)
     registry["benchmarks"] = list(entries.values())
     registry["default_benchmark"] = next(iter(entries), None)
     write_json(checkout / "web/benchmarks.json", validate_registry(registry))
+    return registry, proposals, sorted(local_prefixes)
+
+
+def prepare_preview(source, checkout, main_root):
+    """Compose retained main and PR evidence without changing either archive."""
+    registry, proposals, _ = _prepare_preview(source, checkout, main_root)
     return registry, proposals
+
+
+def prune_previews(data_root, keep_prs, *, max_captures_per_pr=None):
+    """Remove closed PR previews and bound retained captures per open PR."""
+    data_root = Path(data_root).resolve()
+    index_path = data_root / "previews/index.json"
+    if not index_path.exists():
+        return {"removed_prs": [], "removed_captures": []}
+    keep = {str(pr) for pr in keep_prs}
+    if any(not pr.isdecimal() or int(pr) <= 0 for pr in keep):
+        raise ValueError("Invalid PR number in keep_prs")
+    if max_captures_per_pr is not None and max_captures_per_pr <= 0:
+        raise ValueError("max_captures_per_pr must be positive")
+    index = json.loads(index_path.read_text())
+    pull_requests = index.get("pull_requests", {})
+    removed_prs = []
+    removed_captures = []
+    for number in sorted(list(pull_requests), key=int):
+        if not number.isdecimal() or int(number) <= 0:
+            raise ValueError("Invalid PR preview identity")
+        if number not in keep:
+            pr_dir = checkout_path(data_root, f"previews/pr-{number}")
+            if pr_dir.exists():
+                shutil.rmtree(pr_dir)
+            del pull_requests[number]
+            removed_prs.append(number)
+            continue
+        if max_captures_per_pr is None:
+            continue
+        entry = pull_requests[number]
+        captures = entry.get("captures", [])
+        if len(captures) <= max_captures_per_pr:
+            continue
+        latest = entry.get("latest")
+        retained = captures[-max_captures_per_pr:]
+        if latest and all(cap["path"] != latest for cap in retained):
+            latest_cap = next((cap for cap in captures if cap["path"] == latest), None)
+            if latest_cap is not None:
+                retained = [latest_cap, *captures[-(max_captures_per_pr - 1) :]] if max_captures_per_pr > 1 else [latest_cap]
+        retained_paths = {cap["path"] for cap in retained}
+        for cap in captures:
+            if cap["path"] in retained_paths:
+                continue
+            cap_dir = checkout_path(data_root, cap["path"])
+            if cap_dir.exists():
+                shutil.rmtree(cap_dir)
+                candidate_dir = cap_dir.parent
+                if candidate_dir.exists() and not any(candidate_dir.iterdir()):
+                    candidate_dir.rmdir()
+            removed_captures.append(cap["path"])
+        entry["captures"] = [cap for cap in captures if cap["path"] in retained_paths]
+        if latest and latest not in retained_paths:
+            entry["latest"] = entry["captures"][-1]["path"] if entry["captures"] else None
+    if removed_prs or removed_captures:
+        index["pull_requests"] = pull_requests
+        write_json(index_path, index)
+    return {"removed_prs": removed_prs, "removed_captures": removed_captures}
 
 
 def assemble_previews(data_root, destination, framework, *, main_root=None):
@@ -472,12 +540,16 @@ def assemble_previews(data_root, destination, framework, *, main_root=None):
                     shutil.copytree(framework / name, checkout / name)
                 (checkout / "docs/results").mkdir(parents=True)
                 (checkout / "snapshots").mkdir()
-                registry, proposals = prepare_preview(source, checkout, main_root)
+                registry, proposals, local_prefixes = _prepare_preview(
+                    source, checkout, main_root
+                )
                 shutil.copyfile(
                     framework / "artifacts.json", checkout / "artifacts.json"
                 )
                 (checkout / "flake.nix").write_text("{}\n")
                 target = destination / relative
+                shared_root = "../" * len(relative.parts)
+                shared_assets = shared_root + "assets/"
                 data = json.loads((source / "run.json").read_text())
                 preview = {
                     "ci": data["ci"],
@@ -487,6 +559,9 @@ def assemble_previews(data_root, destination, framework, *, main_root=None):
                         row["title"] for row in data["rows"] if not row["href"]
                     ],
                     "captured_at": data.get("captured_at", ""),
+                    "main_root": shared_root,
+                    "assets": shared_assets,
+                    "local_prefixes": local_prefixes,
                 }
                 write_json(checkout / "web/preview.json", preview)
                 if registry["benchmarks"]:
@@ -502,15 +577,7 @@ def assemble_previews(data_root, destination, framework, *, main_root=None):
                     )
                     (target / "index.html").rename(target / "explore.html")
                 else:
-                    target.mkdir(parents=True)
-                    shutil.copytree(
-                        framework / "src/gammabench/assets/theme",
-                        target / "assets/theme",
-                    )
-                    shutil.copyfile(
-                        framework / "src/gammabench/assets/report.css",
-                        target / "assets/report.css",
-                    )
+                    target.mkdir(parents=True, exist_ok=True)
                 for row in data["rows"]:
                     if row["href"]:
                         row["href"] = (
@@ -521,7 +588,7 @@ def assemble_previews(data_root, destination, framework, *, main_root=None):
                 render_index(
                     data,
                     target / "summary.html",
-                    assets="assets/",
+                    assets=shared_assets,
                     home="explore.html"
                     if registry["benchmarks"]
                     else "../../index.html",
@@ -534,7 +601,7 @@ def assemble_previews(data_root, destination, framework, *, main_root=None):
                         else "summary.html",
                     },
                     target / "index.html",
-                    assets="assets/",
+                    assets=shared_assets,
                     home="summary.html",
                 )
             rows.append(
@@ -606,6 +673,10 @@ def main():
     assemble.add_argument("data", type=Path)
     assemble.add_argument("destination", type=Path)
     assemble.add_argument("--framework", type=Path, required=True)
+    prune = commands.add_parser("prune-previews")
+    prune.add_argument("data", type=Path)
+    prune.add_argument("--keep-pr", action="append", default=[])
+    prune.add_argument("--max-captures-per-pr", type=int)
     args = parser.parse_args()
     if args.command == "ingest":
         print(
@@ -616,6 +687,16 @@ def main():
                     channel=args.channel,
                     current_head=args.current_head,
                     expected=json.loads(args.expected.read_text()),
+                )
+            )
+        )
+    elif args.command == "prune-previews":
+        print(
+            json.dumps(
+                prune_previews(
+                    args.data,
+                    args.keep_pr,
+                    max_captures_per_pr=args.max_captures_per_pr,
                 )
             )
         )

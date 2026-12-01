@@ -189,6 +189,9 @@ if (typeof document !== 'undefined') {
     if (!root) return;
     const E = GammabenchExplorer, byId = id => root.querySelector('#explorer-' + id);
     const catalog = JSON.parse(root.dataset.catalog), fields = catalog.fields;
+    const localPrefixes = root.dataset.localPrefixes ? JSON.parse(root.dataset.localPrefixes) : null;
+    const evidenceBase = raw => !Array.isArray(localPrefixes) || localPrefixes.some(prefix => raw.startsWith(prefix))
+      ? (root.dataset.root || '') : (root.dataset.mainRoot ?? root.dataset.root ?? '');
     const fieldMap = new Map(fields.map(field => [field.id, field]));
     const escape = value => String(value).replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
     function href(item) {
@@ -344,8 +347,8 @@ if (typeof document !== 'undefined') {
       }).join('') + '</tbody></table></div>';
       const configuration = (section, index) => {
         const capture = section.capture, metrics = capture.metrics?.length ? ' · ' + capture.metrics.join(', ') : '';
-        const report = capture.href && capture.href.startsWith('docs/results/') && !capture.href.split('/').includes('..')
-          ? new URL((root.dataset.root || '') + capture.href, location.href).href : '';
+        const report = capture.href && capture.href.startsWith('docs/results/') && !capture.href.includes('\\') && !capture.href.split('/').includes('..')
+          ? new URL(evidenceBase(capture.href) + capture.href, location.href).href : '';
         return `<details class="explorer-capture-details" data-explorer-capture="${escape(capture.id)}"><summary>${escape(section.label + metrics)}</summary><p class="explorer-capture-id">Capture identity: <code>${escape(capture.id)}</code></p>${report ? `<p><a href="${escape(report)}">Retained report and source evidence →</a></p>` : ''}${metadataTable(section, index)}${capture.implementation ? `<details class="explorer-source-identity"><summary>Source and executable identity</summary><pre>${escape(JSON.stringify(capture.implementation, null, 2))}</pre></details>` : ''}</details>`;
       };
       host.innerHTML = `<div class="explorer-inspector-heading"><h2>${escape(row.item.title)}</h2><button type="button" class="explorer-quiet" id="explorer-close-inspector">Close</button></div><p class="explorer-inspector-note"><a href="${escape(href(row.item))}">Open benchmark and retained evidence →</a> · Select a metadata value to filter.</p>` +
