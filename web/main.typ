@@ -7,6 +7,9 @@
 #let source-links = json("source-links.json").repositories
 #let preview-path = sys.inputs.at("preview-context", default: "")
 #let preview = if preview-path == "" { none } else { json(preview-path) }
+#let preview-assets = if preview == none { "assets/" } else { preview.at("assets", default: "assets/") }
+#let preview-main-root = if preview == none { none } else { preview.at("main_root", default: none) }
+#let preview-local-prefixes = if preview == none { none } else { preview.at("local_prefixes", default: none) }
 #let proposals = if preview == none { (:) } else {
   let values = (:)
   for id in preview.snapshots { values.insert(id, preview.ci) }
@@ -41,13 +44,18 @@
   ]
 }
 
-#let list-page(root: "", assets: "assets/") = bench-document(
+#let list-page(
+  root: "",
+  assets: preview-assets,
+  main-root: preview-main-root,
+  local-prefixes: preview-local-prefixes,
+) = bench-document(
   "Benchmarks", "Independent tool histories, recorded comparisons and exact measurement pins.",
   assets: assets, home: root + home, scripts: ("list.js?ui=compact-v2", "explorer.js?ui=list-v1"),
   styles: ("explorer.css?ui=list-v1", "list.css?ui=compact-v2"),
 )[
   #preview-notice(root)
-  #explorer(catalog, root: root, model: model)
+  #explorer(catalog, root: root, model: model, main-root: main-root, local-prefixes: local-prefixes)
 ]
 
 // Former browsing URLs preserve their query and fragment in the list. Complete
@@ -65,14 +73,18 @@
 ]
 
 #document("index.html")[#list-page()]
-#document("docs/results/index.html")[#list-page(root: "../../", assets: "../../assets/")]
+#document("docs/results/index.html")[#list-page(
+  root: "../../",
+  assets: "../../" + preview-assets,
+  main-root: if preview-main-root == none { none } else { "../../" + preview-main-root },
+)]
 #document("ci-history/index.html")[
-  #redirect-page("../" + home, (tag: "gammaloop-ci", tab: "history"), "GammaLoop CI history", "../assets/")
+  #redirect-page("../" + home, (tag: "gammaloop-ci", tab: "history"), "GammaLoop CI history", "../" + preview-assets)
 ]
 #for benchmark in registry.benchmarks {
   assert(benchmark.id.match(regex("^[a-z0-9][a-z0-9-]*$")) != none, message: "Unsafe benchmark URL")
   document("benchmarks/" + benchmark.id + "/index.html")[
-    #redirect-page("../../" + home, (benchmark: benchmark.id), benchmark.title, "../../assets/")
+    #redirect-page("../../" + home, (benchmark: benchmark.id), benchmark.title, "../../" + preview-assets)
   ]
 }
 #document("404.html")[

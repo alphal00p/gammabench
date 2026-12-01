@@ -2,13 +2,15 @@
 #import "/src/gammabench/assets/matrix.typ": matrix-select
 
 // Metadata is for discovery; linked reports retain the measurement boundaries.
-#let explorer(catalog, root: "", model: none) = {
+#let explorer(catalog, root: "", model: none, main-root: none, local-prefixes: none) = {
   assert(catalog.schema_version == 1, message: "Unsupported explorer catalog")
   let attrs = (
     id: "benchmark-explorer", "aria-label": "Benchmark explorer",
     "data-catalog": json.encode(catalog, pretty: false), "data-root": root,
   )
   if model != none { attrs.insert("data-list-model", json.encode(model, pretty: false)) }
+  if main-root != none { attrs.insert("data-main-root", main-root) }
+  if local-prefixes != none { attrs.insert("data-local-prefixes", json.encode(local-prefixes, pretty: false)) }
   el("section", class: "benchmark-explorer", attrs: attrs)[
     #el("header", class: "explorer-heading")[
       #el("h1")[Benchmarks]
@@ -95,7 +97,15 @@
                   #el("td", item.benchmark_title)
                   #el("td")[
                     #if item.captures.len() > 0 {
-                      link(root + item.captures.first().at("href", default: item.href), "Retained report and evidence")
+                      let capture-href = item.captures.first().at("href", default: item.href)
+                      let capture-base = if main-root == none or local-prefixes == none or not (capture-href.starts-with("docs/results/") or capture-href.starts-with("snapshots/")) {
+                        root
+                      } else if local-prefixes.any(prefix => capture-href.starts-with(prefix)) {
+                        root
+                      } else {
+                        main-root
+                      }
+                      link(capture-base + capture-href, "Retained report and evidence")
                     } else { [No captures] }
                   ]
                 ]

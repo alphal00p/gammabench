@@ -5,9 +5,11 @@ import shutil
 import subprocess
 import unittest
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import test_gate
 
@@ -16,6 +18,7 @@ from gammabench.ci import (
     ingest,
     inventory,
     prepare_preview,
+    prune_previews,
     validate_bundle,
 )
 from gammabench.snapshot import write_json
@@ -412,6 +415,8 @@ class PublicationTests(unittest.TestCase):
                         "sha": "b" * 40,
                     }
                 }
+            if "/pulls?state=open" in endpoint:
+                return [{"number": 123}]
             if "/artifacts?" in endpoint:
                 return {
                     "artifacts": [
@@ -459,3 +464,241 @@ class PublicationTests(unittest.TestCase):
             output.writestr("../escaped", "unsafe")
         with self.assertRaises(ValueError):
             publisher.extract(archive, self.root / "extracted")
+
+    def test_preview_reuses_main_evidence_and_assets_without_duplication(self):
+        main = self.root / "main"
+        shutil.copytree(self.checkout, main)
+        for name in ("src", "scripts", "web"):
+            shutil.copytree(ROOT / name, main / name, dirs_exist_ok=True)
+        shutil.copyfile(ROOT / "artifacts.json", main / "artifacts.json")
+        write_json(
+            main / "web/benchmarks.json",
+            {
+                "schema_version": 1,
+                "families": [],
+                "benchmarks": [],
+                "subjects": {},
+                "default_benchmark": None,
+            },
+        )
+        ingest(self.bundle(event="push"), main, channel="main")
+        fixture = test_gate.GateTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        with (
+            patch.object(self, "fixture", fixture),
+            patch.object(self, "root", fixture.root),
+        ):
+            bundle = self.bundle(run_id=20, baseline="b" * 40, candidate="c" * 40)
+        result = ingest(bundle, self.checkout, channel="pr", current_head="c" * 40)
+        site = self.root / "full-site"
+        subprocess.run(
+            ["bash", str(ROOT / "scripts/build-pages.sh"), str(site)],
+            cwd=main,
+            env=os.environ | {"GAMMABENCH_CONTENT_ROOT": str(main)},
+            check=True,
+        )
+        assemble_previews(self.checkout, site, ROOT, main_root=main)
+        preview_dir = site / result["path"]
+        main_report = f"gammaloop-{'b' * 40}-10-1-demo"
+        pr_report = f"gammaloop-{'c' * 40}-20-1-demo"
+        # Main's retained snapshot, report, and shared assets are NOT duplicated.
+        self.assertFalse((preview_dir / "assets").exists())
+        self.assertFalse(
+            (preview_dir / "snapshots/measured/ci-push-10-discovery").exists()
+        )
+        self.assertFalse((preview_dir / "docs/results" / main_report).exists())
+        # PR's own snapshot and report ARE published locally under the preview.
+        self.assertTrue(
+            (
+                preview_dir
+                / "snapshots/measured/ci-pull_request-20-discovery/files.sha256.json"
+            ).is_file()
+        )
+        self.assertTrue(
+            (preview_dir / "docs/results" / pr_report / "index.html").is_file()
+        )
+        explore_html = (preview_dir / "explore.html").read_text()
+        self.assertIn('data-main-root="../../../../"', explore_html)
+        self.assertIn("../../../../assets/list.js", explore_html)
+        local_prefixes_attr = explore_html.split('data-local-prefixes="')[1].split('"')[0]
+        self.assertIn(f"docs/results/{pr_report}/", local_prefixes_attr)
+        self.assertIn("snapshots/measured/ci-pull_request-20-discovery/", local_prefixes_attr)
+        self.assertNotIn(main_report, local_prefixes_attr)
+        self.assertNotIn("ci-push-10-discovery", local_prefixes_attr)
+        nested_html = (preview_dir / "docs/results/index.html").read_text()
+        self.assertIn('data-main-root="../../../../../../"', nested_html)
+        self.assertIn("../../../../../../assets/list.js", nested_html)
+
+        class LinkCollector(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.refs = []
+
+            def handle_starttag(self, tag, attrs):
+                for key, value in attrs:
+                    if key in ("href", "src") and value:
+                        self.refs.append(value)
+
+        for path in site.rglob("*"):
+            self.assertFalse(path.is_symlink(), f"Unexpected symlink {path}")
+        for page in site.rglob("*.html"):
+            if page.name == "404.html":
+                continue
+            collector = LinkCollector()
+            collector.feed(page.read_text())
+            for ref in collector.refs:
+                parsed = urlsplit(ref)
+                if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith("/"):
+                    continue
+                target = (page.parent / parsed.path).resolve()
+                self.assertTrue(
+                    target.is_relative_to(site.resolve()),
+                    f"{page} link {ref!r} escapes site",
+                )
+                self.assertTrue(
+                    target.exists(),
+                    f"Broken link {ref!r} in {page.relative_to(site)} -> {target}",
+                )
+
+    def test_prune_previews_removes_closed_prs_and_caps_captures_preserving_latest(self):
+        bundle = self.bundle()
+        manifest = json.loads((bundle / "run.json").read_text())
+        empty = self.root / "prune-empty"
+        empty.mkdir()
+        manifest.update(cases=[], status=2)
+        ci = manifest["ci"]
+        # PR 123 has 4 captures with latest = 20-1 (current_head = "d"*40), then an older stale run 5-1.
+        for pr, sha, run_id, head in (
+            (123, "a" * 40, 10, "a" * 40),
+            (123, "b" * 40, 20, "b" * 40),
+            (123, "c" * 40, 30, "b" * 40),
+            (123, "d" * 40, 40, "b" * 40),
+            (124, "e" * 40, 50, "e" * 40),
+        ):
+            ci.update(pr=pr, candidate=sha, run_id=run_id)
+            write_json(empty / "run.json", manifest)
+            ingest(empty, self.checkout, channel="pr", current_head=head)
+        res = prune_previews(self.checkout, [123], max_captures_per_pr=2)
+        self.assertEqual(res["removed_prs"], ["124"])
+        self.assertEqual(len(res["removed_captures"]), 2)
+        self.assertFalse((self.checkout / "previews/pr-124").exists())
+        index = json.loads((self.checkout / "previews/index.json").read_text())[
+            "pull_requests"
+        ]
+        self.assertEqual(list(index.keys()), ["123"])
+        self.assertEqual(len(index["123"]["captures"]), 2)
+        self.assertEqual(
+            index["123"]["latest"],
+            f"previews/pr-123/{'b' * 40}/20-1",
+        )
+        self.assertIn(
+            index["123"]["latest"],
+            {cap["path"] for cap in index["123"]["captures"]},
+        )
+        self.assertTrue((self.checkout / index["123"]["latest"]).is_dir())
+        self.assertFalse((self.checkout / "previews/pr-123" / ("a" * 40)).exists())
+        self.assertFalse((self.checkout / "previews/pr-123" / ("c" * 40)).exists())
+        with self.assertRaises(ValueError):
+            prune_previews(self.checkout, ["bad"])
+        with self.assertRaises(ValueError):
+            prune_previews(self.checkout, [123], max_captures_per_pr=0)
+
+    def test_publisher_prunes_closed_prs_on_pr_publish(self):
+        spec = importlib.util.spec_from_file_location(
+            "publish_ci", ROOT / "scripts/publish-ci.py"
+        )
+        publisher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(publisher)
+        bundle = self.bundle()
+        archive = self.root / "archive-prune.zip"
+        with zipfile.ZipFile(archive, "w") as output:
+            for path in bundle.rglob("*"):
+                if path.is_file():
+                    output.write(path, path.relative_to(bundle))
+        remote, seed = self.root / "prune-remote.git", self.root / "prune-seed"
+        real_run = subprocess.run
+
+        def git(cwd, *args):
+            return real_run(
+                ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+            )
+
+        git(self.root, "init", "--bare", str(remote))
+        seed.mkdir()
+        git(seed, "init")
+        git(seed, "config", "user.name", "Test publisher")
+        git(seed, "config", "user.email", "test@example.invalid")
+        git(seed, "checkout", "-b", "pr-results")
+        stale = self.root / "stale-bundle"
+        stale.mkdir()
+        manifest = json.loads((bundle / "run.json").read_text())
+        manifest.update(cases=[], status=2)
+        manifest["ci"].update(pr=999, run_id=1, candidate="a" * 40)
+        write_json(stale / "run.json", manifest)
+        ingest(stale, seed, channel="pr", current_head="a" * 40)
+        git(seed, "add", ".")
+        git(seed, "commit", "-m", "seed closed PR 999")
+        git(seed, "push", str(remote), "HEAD:refs/heads/pr-results")
+
+        def command(argv, **kwargs):
+            argv = list(argv)
+            if (
+                argv[:1] == ["git"]
+                and "https://github.com/alphal00p/gammabench.git" in argv
+            ):
+                argv[-1] = str(remote)
+            return real_run(argv, **kwargs)
+
+        def github(endpoint, *, publisher=False, payload=None, output=None):
+            if endpoint.endswith("/attempts/1"):
+                return {
+                    "path": ".github/workflows/nixci-readiness.yml",
+                    "status": "completed",
+                    "event": "pull_request",
+                    "head_repository": {"full_name": "alphal00p/gammaloop"},
+                    "head_sha": "b" * 40,
+                    "pull_requests": [{"number": 123}],
+                }
+            if endpoint.endswith("/pulls/123"):
+                return {
+                    "head": {
+                        "repo": {"full_name": "alphal00p/gammaloop"},
+                        "sha": "b" * 40,
+                    }
+                }
+            if "/pulls?state=open" in endpoint:
+                return [{"number": 123}]
+            if "/artifacts?" in endpoint:
+                return {
+                    "artifacts": [
+                        {"id": 1, "name": "gammabench-10-1", "expired": False}
+                    ]
+                }
+            if endpoint.endswith("/zip"):
+                output.write(archive.read_bytes())
+                return None
+            if endpoint.endswith("/dispatches"):
+                return None
+            raise AssertionError(endpoint)
+
+        with (
+            patch.object(publisher, "github", side_effect=github),
+            patch.object(publisher.subprocess, "run", side_effect=command),
+            patch.object(publisher.time, "sleep"),
+            patch.dict(
+                os.environ, {"GAMMABENCH_PUBLISH_TOKEN": "test-only-placeholder"}
+            ),
+        ):
+            publisher.publish(SimpleNamespace(run_id=10, attempt=1))
+
+        listing = git(
+            self.root,
+            "--git-dir=" + str(remote),
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "pr-results",
+        ).stdout
+        self.assertNotIn("previews/pr-999/", listing)
+        self.assertIn("previews/pr-123/", listing)

@@ -154,6 +154,16 @@ const GammabenchList = (() => {
       evidence: evidence.map(k => records.find(r => key(r) === k)).filter(Boolean).map(token),
       pinReference: lookup.has(state.pinReference) ? token(lookup.get(state.pinReference)) : '', compare: state.compare};
   }
+  function resolveEvidence(raw, dataset = {}, baseHref = 'https://example.invalid/') {
+    if (typeof raw !== 'string' || !/^(docs\/results\/|snapshots\/)/.test(raw) || raw.includes('\\') || raw.split('/').includes('..')) return '';
+    let localPrefixes = null;
+    if (dataset.localPrefixes) {
+      try { localPrefixes = JSON.parse(dataset.localPrefixes); } catch { localPrefixes = null; }
+    }
+    const base = !Array.isArray(localPrefixes) || localPrefixes.some(prefix => raw.startsWith(prefix))
+      ? (dataset.root || '') : (dataset.mainRoot ?? dataset.root ?? '');
+    return new URL(base + raw, baseHref).href;
+  }
   function create(root, catalog, refresh) {
     if (!root.dataset.listModel) return null;
     const model = hydrate(JSON.parse(root.dataset.listModel)), records = model.records;
@@ -171,10 +181,7 @@ const GammabenchList = (() => {
       if (options.some(([value]) => value === selected)) n.value = selected;
       return label;
     };
-    const path = raw => {
-      if (typeof raw !== 'string' || !/^(docs\/results\/|snapshots\/)/.test(raw) || raw.includes('\\') || raw.split('/').includes('..')) return '';
-      return new URL((root.dataset.root || '') + raw, location.href).href;
-    };
+    const path = raw => resolveEvidence(raw, root.dataset, location.href);
     const link = (text, href) => { const n = e('a', '', text); if (href) n.href = href; return n; };
     const sourceURL = r => /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(r.repository || '') ? r.repository : '';
     const label = r => `${r.toolLabel} / ${r.wayLabel} @ ${r.version}${r.proposed ? ' · Proposed PR #' + r.pr : r.phase && r.variant === 'baseline' ? ' · paired base' : ''}`;
@@ -733,6 +740,6 @@ const GammabenchList = (() => {
     return {scope, render, clearScope: () => { state.benchmark = state.case = state.tag = ''; remember(false); }};
   }
   return {key, measurement, implementation, hydrate, numeric, ordered, segments, paired, readiness, matchingRecords, format,
-    sharedFields, evidenceGroups, comparisonKey, observedRange, metricTitle, decode, encode, create};
+    sharedFields, evidenceGroups, comparisonKey, observedRange, metricTitle, decode, encode, resolveEvidence, create};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GammabenchList;

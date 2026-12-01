@@ -105,4 +105,45 @@ assert.equal(L.observedRange({...a,min:11,max:13}), '11–13 s');
 assert.equal(L.metricTitle({metricLabel:'Whole process instructions',unit:'instructions'}),'Whole process instructions');
 assert.equal(L.metricTitle({metricLabel:'Generation time',unit:'s'}),'Generation time · s');
 
+// Preview evidence resolution keeps PR-local captures local and points main captures at shared root.
+const previewDataset = {
+  root: '',
+  mainRoot: '../../../../',
+  localPrefixes: JSON.stringify(['docs/results/pr-capture/', 'snapshots/measured/pr-snap/']),
+};
+const previewBase = 'https://alphal00p.github.io/gammabench/previews/pr-123/aaaa/10-1/explore.html';
+assert.equal(
+  L.resolveEvidence('docs/results/pr-capture/index.html', previewDataset, previewBase),
+  'https://alphal00p.github.io/gammabench/previews/pr-123/aaaa/10-1/docs/results/pr-capture/index.html',
+);
+assert.equal(
+  L.resolveEvidence('docs/results/main-capture/index.html', previewDataset, previewBase),
+  'https://alphal00p.github.io/gammabench/docs/results/main-capture/index.html',
+);
+assert.equal(
+  L.resolveEvidence('snapshots/measured/pr-snap/snapshot.json', previewDataset, previewBase),
+  'https://alphal00p.github.io/gammabench/previews/pr-123/aaaa/10-1/snapshots/measured/pr-snap/snapshot.json',
+);
+assert.equal(
+  L.resolveEvidence('snapshots/measured/main-snap/snapshot.json', previewDataset, previewBase),
+  'https://alphal00p.github.io/gammabench/snapshots/measured/main-snap/snapshot.json',
+);
+assert.equal(L.resolveEvidence('docs/results/../secret', previewDataset, previewBase), '');
+assert.equal(L.resolveEvidence('other/file.html', previewDataset, previewBase), '');
+// Nested docs/results/index.html inside a preview adjusts both root and mainRoot by ../../.
+const nestedDataset = {
+  root: '../../',
+  mainRoot: '../../../../../../',
+  localPrefixes: previewDataset.localPrefixes,
+};
+const nestedBase = 'https://alphal00p.github.io/gammabench/previews/pr-123/aaaa/10-1/docs/results/index.html';
+assert.equal(
+  L.resolveEvidence('docs/results/pr-capture/index.html', nestedDataset, nestedBase),
+  'https://alphal00p.github.io/gammabench/previews/pr-123/aaaa/10-1/docs/results/pr-capture/index.html',
+);
+assert.equal(
+  L.resolveEvidence('docs/results/main-capture/index.html', nestedDataset, nestedBase),
+  'https://alphal00p.github.io/gammabench/docs/results/main-capture/index.html',
+);
+
 console.log('Independent histories, stored ratios, exact pins, evidence groups and comparison identities passed');

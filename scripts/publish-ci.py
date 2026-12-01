@@ -11,7 +11,24 @@ import time
 import zipfile
 from pathlib import Path
 
-from gammabench.ci import REPOSITORY, ingest, validate_bundle
+from gammabench.ci import REPOSITORY, ingest, prune_previews, validate_bundle
+
+MAX_CAPTURES_PER_PR = 5
+
+
+def open_pull_requests():
+    numbers = set()
+    page = 1
+    while True:
+        batch = github(
+            f"repos/{REPOSITORY}/pulls?state=open&per_page=100&page={page}"
+        )
+        for item in batch:
+            numbers.add(item["number"])
+        if len(batch) < 100:
+            break
+        page += 1
+    return numbers
 
 
 def github(endpoint, *, publisher=False, payload=None, output=None):
@@ -168,7 +185,19 @@ def publish(args):
                 current_head=current_head,
                 expected=expected,
             )
-            if result["status"] == "unchanged":
+            pruned = {"removed_prs": [], "removed_captures": []}
+            if channel == "pr":
+                keep_prs = open_pull_requests() | {pr}
+                pruned = prune_previews(
+                    checkout,
+                    keep_prs,
+                    max_captures_per_pr=MAX_CAPTURES_PER_PR,
+                )
+            if (
+                result["status"] == "unchanged"
+                and not pruned["removed_prs"]
+                and not pruned["removed_captures"]
+            ):
                 break
             git("add", "--all")
             git(
