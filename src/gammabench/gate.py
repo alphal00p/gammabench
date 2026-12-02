@@ -157,6 +157,7 @@ def comparator(policy, identity):
         policy.get("metric_families", []),
         correctness_format=policy.get("correctness_format", "number"),
         certified_zero=policy.get("certified_zero"),
+        screening_policy=policy.get("screening_policy", "v1"),
     )
 
 

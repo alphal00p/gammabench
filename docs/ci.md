@@ -17,8 +17,15 @@ seconds by default, relative/absolute thresholds for each metric, output groups,
 group and numerical tolerances. Five discovery pairs alternate AB/BA; a regression
 signal requests five confirmation pairs beginning BA under the original deadline.
 Confirmation is retained separately and never pooled into discovery statistics.
-The MAD-based screening policy and its absolute floors are preserved from
-GammaLoop's schema-2 comparator. Exit codes are 0 for pass, 1 for a confirmed
+The MAD-based screening policy (`screening_policy: "v1"`, the default) and its
+absolute floors are preserved from GammaLoop's schema-2 comparator. Policies may
+opt into `screening_policy: "v2"`, which tests the directional upper bound
+(`effect + margin > relative_limit` and `delta + absolute_margin > absolute_limit`)
+with `sqrt(5 / n)` margin scaling, requests confirmation for noisy/uncertain
+discovery batches as well as suspected regressions, and passes when one batch
+passes, the other is uncertain, and the combined ten-pair check passes (while
+still rejecting non-replicating regressions and persistently noisy comparisons).
+Exit codes are 0 for pass, 1 for a confirmed
 regression or correctness mismatch, and 2 for incomplete, invalid or inconclusive
 evidence.
 
