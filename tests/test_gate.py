@@ -297,3 +297,47 @@ Path(destination).write_text(json.dumps({"metrics": {"seconds": 10},
                 policy_path=self.root / "policy.json",
                 private_work_dir=self.root / "other/private",
             )
+
+    def test_v2_policy_confirms_noisy_discovery_and_passes_when_combined_clears(self):
+        self.policy["screening_policy"] = "v2"
+        with self.assertRaises(ValueError):
+            validate_policy(self.policy | {"screening_policy": "v99"}, self.suite)
+        discovery_values = iter([9.0, 10.8, 9.8, 10.9, 9.1])
+        confirmation_values = iter([9.6, 9.8, 9.7, 9.9, 9.5])
+
+        def trial(command, cwd, log, deadline, environment):
+            side, output = command[2:4]
+            phase = Path(output).parents[2].name
+            if side == "baseline":
+                value = 10.0
+            else:
+                value = (
+                    next(discovery_values)
+                    if phase == "discovery"
+                    else next(confirmation_values)
+                )
+            Path(output).write_text(
+                json.dumps(
+                    {
+                        "metrics": {"seconds": value},
+                        "outputs": {"reference": [1, 0]},
+                        "metadata": {},
+                    }
+                )
+            )
+
+        with patch("gammabench.gate.run_private", side_effect=trial):
+            status, public = self.capture()
+        self.assertEqual(status, 0)
+        self.assertTrue((public / "discovery").exists())
+        self.assertTrue((public / "confirmation").exists())
+        gate_doc = json.loads((public / "gate.json").read_text())
+        self.assertEqual(
+            gate_doc["report"]["metrics"]["seconds"]["discovery"]["status"], 2
+        )
+        self.assertEqual(
+            gate_doc["report"]["metrics"]["seconds"]["confirmation"]["status"], 0
+        )
+        self.assertEqual(
+            gate_doc["report"]["metrics"]["seconds"]["combined"]["status"], 0
+        )

@@ -535,3 +535,85 @@ class PerformanceGateTests(unittest.TestCase):
                 self.assertTrue(math.isfinite(value))
 
         check(self.gate.analyze(measurements(13.0, confirmation=True)))
+
+    def test_v2_directional_bound_clears_faster_run_without_hiding_noise(self):
+        gate_v2 = PairedGate(
+            BASELINE,
+            CANDIDATE,
+            THRESHOLDS,
+            EVALUATOR_METHODS,
+            ("evaluator_build_seconds", "warm_runtime_seconds_per_sample"),
+            screening_policy="v2",
+        )
+        # Reproduces gl1-thermal on #403: faster median (-0.4%) with 5.1% MAD
+        # gives bare 3*noise = 15.3% >= 15%, yet effect + 3*noise = 14.9% < 15%.
+        data = measurements()
+        metric = "warm_runtime_seconds_per_sample.SingleParametric"
+        for pair, ratio in zip(
+            data["discovery"]["pairs"], [0.960, 0.996, 1.030, 0.945, 1.030]
+        ):
+            pair["baseline"][metric] = 100e-6
+            pair["candidate"][metric] = 100e-6 * ratio
+        self.assertEqual(self.gate.analyze(data)["status"], 2)
+        self.assertEqual(gate_v2.analyze(data)["status"], 0)
+
+        # Truly noisy neutral measurements still fail as inconclusive and request confirmation.
+        noisy = measurements()
+        for pair, value in zip(
+            noisy["discovery"]["pairs"], [7.0, 15.0, 10.0, 15.0, 7.0]
+        ):
+            pair["candidate"]["generation_seconds"] = value
+        report = gate_v2.analyze(noisy)
+        self.assertEqual(report["status"], 2)
+        self.assertEqual(report["confirmation_required"], 1)
+
+        with self.assertRaises(ValueError):
+            PairedGate(
+                BASELINE,
+                CANDIDATE,
+                THRESHOLDS,
+                EVALUATOR_METHODS,
+                screening_policy="v99",
+            )
+
+    def test_v2_confirmation_clears_noisy_discovery_via_scaled_combined_check(self):
+        gate_v2 = PairedGate(
+            BASELINE,
+            CANDIDATE,
+            THRESHOLDS,
+            EVALUATOR_METHODS,
+            ("evaluator_build_seconds", "warm_runtime_seconds_per_sample"),
+            screening_policy="v2",
+        )
+        # Noisy discovery (status 2) + clean confirmation (status 0) -> combined n=10 passes.
+        data = measurements(confirmation=True)
+        for pair, value in zip(data["discovery"]["pairs"], [9.0, 10.8, 9.8, 10.9, 9.1]):
+            pair["candidate"]["generation_seconds"] = value
+        for pair, value in zip(
+            data["confirmation"]["pairs"], [9.6, 9.8, 9.7, 9.9, 9.5]
+        ):
+            pair["candidate"]["generation_seconds"] = value
+        report = gate_v2.analyze(data)
+        metric = report["metrics"]["generation_seconds"]
+        self.assertEqual(metric["discovery"]["status"], 2)
+        self.assertEqual(metric["confirmation"]["status"], 0)
+        self.assertEqual(metric["combined"]["pair_count"], 10)
+        self.assertEqual(metric["combined"]["status"], 0)
+        self.assertEqual(report["status"], 0)
+
+        # Persistently noisy combined data still stays inconclusive.
+        persistent = measurements(confirmation=True)
+        for phase in (persistent["discovery"], persistent["confirmation"]):
+            for pair, value in zip(phase["pairs"], [7.0, 15.0, 10.0, 15.0, 7.0]):
+                pair["candidate"]["generation_seconds"] = value
+        self.assertEqual(gate_v2.analyze(persistent)["status"], 2)
+
+        # Non-replicating regression (status 1 in discovery, 0 in confirmation) stays inconclusive.
+        non_replicating = measurements(13.0, confirmation=True)
+        for pair in non_replicating["confirmation"]["pairs"]:
+            pair["candidate"]["generation_seconds"] = 10.0
+        self.assertEqual(gate_v2.analyze(non_replicating)["status"], 2)
+        self.assertNotIn(
+            "combined",
+            gate_v2.analyze(non_replicating)["metrics"]["generation_seconds"],
+        )

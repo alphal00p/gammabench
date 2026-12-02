@@ -30,6 +30,7 @@ class PairedGate:
         *,
         correctness_format="number",
         certified_zero=None,
+        screening_policy="v1",
     ):
         self.baseline_commit = baseline_commit
         self.candidate_commit = candidate_commit
@@ -38,7 +39,10 @@ class PairedGate:
         self.metric_families = metric_families
         if correctness_format not in ("number", "decimal"):
             raise InvalidMeasurements("Unknown correctness output format")
+        if screening_policy not in ("v1", "v2"):
+            raise InvalidMeasurements("Unknown screening policy")
         self.decimal_output = correctness_format == "decimal"
+        self.screening_policy = screening_policy
         self.certified_zero = certified_zero
         self.zero_bounds = {}
         if certified_zero is not None:
@@ -263,23 +267,34 @@ class PairedGate:
         absolute_noise = self.number(
             self.MAD_SCALE * statistics.median(abs(value - delta) for value in deltas)
         )
-        margin = self.number(self.NOISE_MULTIPLIER * noise)
-        absolute_margin = self.number(self.NOISE_MULTIPLIER * absolute_noise)
+        scale = math.sqrt(5 / len(samples)) if self.screening_policy == "v2" else 1.0
+        margin = self.number(self.NOISE_MULTIPLIER * noise * scale)
+        absolute_margin = self.number(self.NOISE_MULTIPLIER * absolute_noise * scale)
         slower = sum(after > before for before, after in samples)
+        min_slower = (
+            math.ceil(0.8 * len(samples)) if self.screening_policy == "v2" else 4
+        )
         exceeds_limits = effect > relative_limit and delta > absolute_limit
-        qualified = exceeds_limits and slower >= 4 and effect > margin
+        qualified = exceeds_limits and slower >= min_slower and effect > margin
         # Noise must respect the absolute floor too: a large relative spread
         # on a tiny operation need not put the permitted absolute cost at risk.
         # Also flag a near-threshold uncertainty interval.
-        uncertain = (
-            (margin >= relative_limit and delta + absolute_margin > absolute_limit)
-            or (exceeds_limits and not qualified)
-            or (
+        if self.screening_policy == "v2":
+            uncertain = (exceeds_limits and not qualified) or (
                 not qualified
                 and effect + margin > relative_limit
                 and delta + absolute_margin > absolute_limit
             )
-        )
+        else:
+            uncertain = (
+                (margin >= relative_limit and delta + absolute_margin > absolute_limit)
+                or (exceeds_limits and not qualified)
+                or (
+                    not qualified
+                    and effect + margin > relative_limit
+                    and delta + absolute_margin > absolute_limit
+                )
+            )
         return {
             "status": 1 if qualified else 2 if uncertain else 0,
             "baseline_median": statistics.median(before for before, _ in samples),
@@ -394,16 +409,28 @@ class PairedGate:
                 if confirmation is not None:
                     second = self.summarize(confirmation[metric], metric)
                     entry["confirmation"] = second
-                    status = (
-                        1
-                        if first["status"] == second["status"] == 1
-                        else 0
-                        if first["status"] == second["status"] == 0
-                        else 2
-                    )
+                    if first["status"] == second["status"] == 1:
+                        status = 1
+                    elif first["status"] == second["status"] == 0:
+                        status = 0
+                    elif self.screening_policy == "v2" and {
+                        first["status"],
+                        second["status"],
+                    } == {0, 2}:
+                        combined = self.summarize(
+                            discovery[metric] + confirmation[metric], metric
+                        )
+                        entry["combined"] = combined
+                        status = 0 if combined["status"] == 0 else 2
+                    else:
+                        status = 2
                 else:
                     status = 0 if first["status"] == 0 else 2
-                    report["confirmation_required"] |= first["status"] == 1
+                    report["confirmation_required"] |= (
+                        first["status"] in (1, 2)
+                        if self.screening_policy == "v2"
+                        else first["status"] == 1
+                    )
                 entry["status"] = status
                 report["metrics"][metric] = entry
                 statuses.append(status)
