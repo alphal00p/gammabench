@@ -64,6 +64,10 @@
           source-links.at(source.repository, default: (:)).at(source.revision, default: ())
         } else { () }
         let baseline = if gate != none { gate.identity.baseline.commit } else { "" }
+        // Offline chained paired index (catalog projection); proposed PR
+        // candidates never carry a main segment's index, segment or length.
+        let chain = workspace.display_values.at("chains", default: (:)).at(item.id, default: none)
+        let main-chain = chain != none and not (proposal != none and item.variant == "candidate")
         let paired = analysis.comparisons.filter(pair => pair.candidate == item.id and pair.status == "comparable"
           and analysis.series.any(other => other.id == pair.baseline and other.snapshot_id == item.snapshot_id and other.variant == "baseline"))
         records.push((id: item.id, shortId: values.identity, benchmark: benchmark.id, case: item.case, task: item.task,
@@ -82,7 +86,13 @@
           createdAt: snapshot.created_at, origin: item.origin, phase: phase, variant: item.variant,
           proposed: proposal != none and item.variant == "candidate", pr: pr, pulls: pulls, baselineCommit: baseline,
           runId: ci.at("run_id", default: none), runAttempt: ci.at("run_attempt", default: none),
-          pairedRatio: if paired.len() == 1 { pair-values(paired.first()).ratio } else { none }))
+          pairedRatio: if paired.len() == 1 { pair-values(paired.first()).ratio } else { none },
+          chainIndex: if main-chain { chain.at("chainIndex", default: none) } else { none },
+          chainAnchor: if chain != none { chain.at("chainAnchor", default: none) } else { none },
+          chainSegment: if main-chain { chain.at("chainSegment", default: none) } else { none },
+          chainLength: if main-chain { chain.at("chainLength", default: none) } else { none },
+          chainBreak: if chain != none { chain.at("chainBreak", default: none) } else { none },
+          comparisonKind: if chain != none { chain.at("comparisonKind", default: "unavailable") } else { "unavailable" }))
       }
       for pair in analysis.comparisons {
         pairs.push((baseline: pair.baseline, candidate: pair.candidate, status: pair.status,

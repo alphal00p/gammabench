@@ -19,6 +19,29 @@
 #let catalog = (schema_version: projected.schema_version, fields: projected.fields,
   cases: projected.cases.map(item => if preview == none { item } else { item + (href: item.href.replace("index.html?", "explore.html?")) }))
 #let home = if preview == none { "index.html" } else { "explore.html" }
+// Registry defaults the list uses to choose a first chart; measurements stay in the model.
+#let explorer-defaults = (
+  isPreview: preview != none,
+  families: registry.benchmarks.map(item => item.family).dedup(),
+  defaultCases: registry.benchmarks.fold((:), (values, item) => {
+    if item.at("default_case", default: none) != none { values.insert(item.id, item.default_case) }
+    values
+  }),
+  defaultMetrics: registry.benchmarks.fold((:), (values, item) => {
+    if item.at("default_metric", default: none) != none { values.insert(item.id, item.default_metric) }
+    values
+  }),
+  benchmarks: registry.benchmarks.fold((:), (values, item) => {
+    values.insert(item.id, (
+      family: item.family,
+      title: item.at("title", default: item.id),
+      default_case: item.at("default_case", default: none),
+      default_metric: item.at("default_metric", default: none),
+    ))
+    values
+  }),
+)
+#let ui-version = "?ui=redesign-v9"
 
 #let preview-notice(root) = if preview != none {
   el("aside", class: "preview-notice", attrs: ("aria-label": "Proposed PR measurement",
@@ -51,11 +74,13 @@
   local-prefixes: preview-local-prefixes,
 ) = bench-document(
   "Benchmarks", "Independent tool histories, recorded comparisons and exact measurement pins.",
-  assets: assets, home: root + home, scripts: ("list.js?ui=compact-v2", "explorer.js?ui=list-v1"),
-  styles: ("explorer.css?ui=list-v1", "list.css?ui=compact-v2"),
+  assets: assets, home: root + home, current: "benchmarks",
+  scripts: ("list.js" + ui-version, "explorer.js" + ui-version),
+  styles: ("explorer.css" + ui-version, "list.css" + ui-version),
 )[
   #preview-notice(root)
-  #explorer(catalog, root: root, model: model, main-root: main-root, local-prefixes: local-prefixes)
+  #explorer(catalog, root: root, model: model, main-root: main-root, local-prefixes: local-prefixes,
+    defaults: explorer-defaults)
 ]
 
 // Former browsing URLs preserve their query and fragment in the list. Complete

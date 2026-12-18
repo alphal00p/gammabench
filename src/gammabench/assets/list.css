@@ -1,46 +1,374 @@
-/* Compact summaries in the list; exact captures and full choices in the pin workspace. */
-#benchmark-explorer .list-pinboard { padding: .7rem 0; margin: 0 0 1rem; border-block: 1px solid var(--hairline); scroll-margin-top: 5rem; }
-#benchmark-explorer .list-pin-heading, #benchmark-explorer .list-pin-actions, #benchmark-explorer .list-case-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
-#benchmark-explorer .list-pinboard h2, #benchmark-explorer .list-case h2 { margin: 0; font-size: .95rem; font-weight: 500; overflow-wrap: anywhere; }
-#benchmark-explorer .list-pinboard h3, #benchmark-explorer .list-case h3 { margin: 0; font-size: .8rem; font-weight: 500; overflow-wrap: anywhere; }
+/* Benchmark list: overview chart, synchronized workload table, pinboard and compare cards.
+   Theme tokens come from theme/site.css; the series palette below is shared by chart and table. */
+
+/* Deterministic 8-hue series palette (index = stable series order, never rank). */
+:root {
+  --series-0: #74478b; /* Plum */
+  --series-1: #00766e; /* Teal */
+  --series-2: #315eb6; /* Blue */
+  --series-3: #926000; /* Ochre */
+  --series-4: #ab3968; /* Berry */
+  --series-5: #176880; /* Cyan */
+  --series-6: #99532e; /* Umber */
+  --series-7: #554da8; /* Indigo */
+  --delta-faster: #007263; /* Teal */
+  --delta-slower: #a14b17; /* Amber */
+}
+:root[data-theme="dark"] {
+  --series-0: #d7a5ef;
+  --series-1: #60d5c1;
+  --series-2: #91b6ff;
+  --series-3: #f1c36b;
+  --series-4: #ff94b6;
+  --series-5: #76d3e4;
+  --series-6: #f4ae85;
+  --series-7: #b1adff;
+  --delta-faster: #6bdbc3;
+  --delta-slower: #ffab78;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --series-0: #d7a5ef;
+    --series-1: #60d5c1;
+    --series-2: #91b6ff;
+    --series-3: #f1c36b;
+    --series-4: #ff94b6;
+    --series-5: #76d3e4;
+    --series-6: #f4ae85;
+    --series-7: #b1adff;
+    --delta-faster: #6bdbc3;
+    --delta-slower: #ffab78;
+  }
+}
+#benchmark-explorer [data-series="0"] { --series-color: var(--series-0); }
+#benchmark-explorer [data-series="1"] { --series-color: var(--series-1); }
+#benchmark-explorer [data-series="2"] { --series-color: var(--series-2); }
+#benchmark-explorer [data-series="3"] { --series-color: var(--series-3); }
+#benchmark-explorer [data-series="4"] { --series-color: var(--series-4); }
+#benchmark-explorer [data-series="5"] { --series-color: var(--series-5); }
+#benchmark-explorer [data-series="6"] { --series-color: var(--series-6); }
+#benchmark-explorer [data-series="7"] { --series-color: var(--series-7); }
+#benchmark-explorer .delta-faster { color: var(--delta-faster); }
+#benchmark-explorer .delta-slower { color: var(--delta-slower); }
+#benchmark-explorer .delta-neutral { color: var(--ink-muted); }
+
+/* Shared segmented control (overview modes and other small toggles). */
+#benchmark-explorer .overview-modes { display: inline-flex; padding: 2px; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); }
+#benchmark-explorer .overview-modes button {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--control-height, 38px) - 6px);
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#benchmark-explorer .overview-modes button:hover { color: var(--ink-strong); }
+#benchmark-explorer .overview-modes button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) { background: var(--ink-strong); color: var(--canvas); }
+
+/* Unified performance overview (CI Trends). */
+#benchmark-explorer .list-overview { min-width: 0; margin: 0.25rem 0 0; padding: 0 0 1.25rem; }
+#benchmark-explorer .list-overview h2 { margin: 0; color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.2rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+#benchmark-explorer .ci-metric-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem 1rem; margin: 0 0 0.75rem; border-bottom: 1px solid var(--hairline); padding-bottom: 0; }
+#benchmark-explorer .ci-metric-tabs { display: flex; flex-wrap: nowrap; gap: 0 1.35rem; overflow-x: auto; scrollbar-width: none; }
+#benchmark-explorer .ci-metric-tabs::-webkit-scrollbar { display: none; }
+#benchmark-explorer .ci-metric-tab { flex: 0 0 auto; min-height: 40px; margin-bottom: -1px; padding: 0.5rem 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-muted); font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .ci-metric-tab:hover { color: var(--ink-strong); border-bottom-color: var(--hairline); }
+#benchmark-explorer .ci-metric-tab[aria-pressed="true"] { background: transparent; color: var(--ink-strong); font-weight: 600; border-bottom-color: var(--link); }
+#benchmark-explorer .ci-metric-controls { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
+#benchmark-explorer .ci-submetric-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: -0.25rem 0 0.75rem; }
+#benchmark-explorer .ci-submetric-label { color: var(--ink-muted); font-size: 0.78rem; margin-right: 0.25rem; }
+#benchmark-explorer .ci-pill { min-height: 28px; padding: 0 0.65rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-muted); font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .ci-pill:hover { color: var(--ink-strong); background: var(--surface-soft); }
+#benchmark-explorer .ci-pill[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer .ci-chart-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; margin: 0 0 0.35rem; }
+#benchmark-explorer .ci-chart-subtitle { color: var(--ink-muted); font-size: 0.8rem; }
+#benchmark-explorer .ci-chart-presets { display: inline-flex; align-items: center; gap: 0.35rem; }
+#benchmark-explorer .overview-about { margin: 0.4rem 0 0; }
+#benchmark-explorer .overview-about > summary { display: list-item; width: fit-content; color: var(--ink-muted); font-size: 0.78rem; cursor: pointer; }
+#benchmark-explorer .overview-about > summary:hover { color: var(--ink-strong); }
+#benchmark-explorer .overview-about > div { margin-top: 0.35rem; max-width: 74ch; color: var(--ink-muted); font-size: 0.78rem; line-height: 1.5; }
+#benchmark-explorer .ci-sparkline { width: 84px; height: 24px; display: block; margin-left: auto; }
+#benchmark-explorer .ci-sparkline-line { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#benchmark-explorer .ci-sparkline-base { stroke: var(--hairline); stroke-width: 1; stroke-dasharray: 2 2; }
+#benchmark-explorer .ci-workload-table col.col-spark { width: 6.25rem; }
+#benchmark-explorer .ci-workload-table col.col-actions { width: 5.5rem; }
+
+/* Tool Comparisons view (benchmarks.julialang.org / ClickBench style). */
+#benchmark-explorer .tool-comparisons { min-width: 0; margin: 0.25rem 0 0; }
+#benchmark-explorer .cmp-study-tabs { display: flex; gap: 0 1.4rem; overflow-x: auto; scrollbar-width: none; margin: 0 0 0.65rem; border-bottom: 1px solid var(--hairline); }
+#benchmark-explorer .cmp-study-tabs::-webkit-scrollbar { display: none; }
+#benchmark-explorer .cmp-study-tab { flex: 0 0 auto; min-height: 40px; margin-bottom: -1px; padding: 0.5rem 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-muted); font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .cmp-study-tab:hover { color: var(--ink-strong); border-bottom-color: var(--hairline); }
+#benchmark-explorer .cmp-study-tab[aria-pressed="true"] { background: transparent; color: var(--ink-strong); font-weight: 600; border-bottom-color: var(--link); }
+#benchmark-explorer .cmp-study-desc { margin: 0 0 1rem; color: var(--ink-muted); font-size: 0.875rem; max-width: 72ch; }
+#benchmark-explorer .cmp-card { padding: 1.1rem 1.25rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); margin-bottom: 1.5rem; }
+#benchmark-explorer .cmp-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--hairline); }
+#benchmark-explorer .cmp-card-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; min-width: 0; max-width: 100%; }
+#benchmark-explorer .cmp-card-top { min-width: 0; }
+#benchmark-explorer .cmp-card-controls label { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; max-width: 100%; color: var(--ink-muted); font-size: 0.82rem; }
+#benchmark-explorer .cmp-card-controls label > span:first-child { flex: 0 0 auto; }
+#benchmark-explorer .cmp-case-pick { display: inline-flex; flex: 1 1 auto; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; }
+#benchmark-explorer .cmp-case-pick select { flex: 1 1 auto; }
+#benchmark-explorer .cmp-card:focus { outline: none; }
+#benchmark-explorer .cmp-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+#benchmark-explorer .cmp-card-controls select { min-width: 0; height: 34px; max-width: min(18rem, 100%); padding: 0 0.55rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-strong); font-size: 0.85rem; }
+#benchmark-explorer .cmp-scale-note { color: var(--ink-muted); font-size: 0.78rem; }
+#benchmark-explorer .cmp-bars { display: grid; gap: 0.55rem; }
+#benchmark-explorer .cmp-bar-row { display: grid; grid-template-columns: minmax(9rem, 11.5rem) minmax(0, 1fr) minmax(11.5rem, 13.5rem); align-items: center; gap: 0.85rem; min-height: 44px; padding: 0.4rem 0.6rem; border-radius: var(--radius); cursor: pointer; transition: background-color 120ms ease; }
+#benchmark-explorer .cmp-bar-row:hover { background: var(--surface-soft); }
+#benchmark-explorer .cmp-bar-row.is-ref { background: var(--surface-soft); box-shadow: inset 2px 0 0 var(--link); }
+#benchmark-explorer .cmp-bar-tool { min-width: 0; }
+#benchmark-explorer .cmp-bar-tool strong { display: block; color: var(--ink-strong); font-size: 0.9rem; font-weight: 600; }
+#benchmark-explorer .cmp-bar-tool small { display: block; color: var(--ink-muted); font-family: var(--font-mono); font-size: 0.74rem; }
+#benchmark-explorer .cmp-bar-track { position: relative; height: 22px; border-radius: 0; background: var(--surface-soft); overflow: hidden; }
+#benchmark-explorer .cmp-bar-fill { height: 100%; min-width: 4px; border-radius: 0; background: color-mix(in srgb, var(--link) 42%, var(--surface-soft)); transition: width 180ms ease; }
+#benchmark-explorer .cmp-bar-row.is-fastest .cmp-bar-fill { background: var(--link); }
+#benchmark-explorer .cmp-bar-values { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.65rem; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#benchmark-explorer .cmp-bar-median { color: var(--ink-strong); font-size: 0.88rem; font-weight: 500; }
+#benchmark-explorer .cmp-bar-rel { font-size: 0.78rem; min-width: 5.5rem; text-align: right; }
+#benchmark-explorer .cmp-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--hairline); color: var(--ink-muted); font-size: 0.78rem; }
+#benchmark-explorer .cmp-unavailable-note { margin: 0.75rem 0 0; color: var(--ink-muted); font-size: 0.78rem; }
+#benchmark-explorer .cmp-matrix-title { margin: 0 0 0.55rem; color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.15rem; font-weight: var(--heading-weight); }
+#benchmark-explorer .cmp-matrix-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); }
+#benchmark-explorer .cmp-matrix { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+#benchmark-explorer .cmp-matrix :is(th, td) { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--hairline); text-align: right; white-space: nowrap; }
+#benchmark-explorer .cmp-matrix :is(th, td):first-child { text-align: left; font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-strong); }
+#benchmark-explorer .cmp-matrix thead th { background: var(--surface-soft); color: var(--ink-muted); font-family: var(--font-sans); font-size: 0.75rem; font-weight: 600; }
+#benchmark-explorer .cmp-matrix tbody tr { cursor: pointer; transition: background-color 120ms ease; }
+#benchmark-explorer .cmp-matrix tbody tr:hover { background: var(--surface-soft); }
+#benchmark-explorer .cmp-matrix tbody tr.is-active { background: var(--accent-soft); }
+#benchmark-explorer .cmp-matrix tbody tr:last-child td { border-bottom: 0; }
+#benchmark-explorer .cmp-matrix td.is-fastest { color: var(--delta-faster); font-weight: 600; }
+#benchmark-explorer .cmp-matrix td.is-empty { color: var(--ink-muted); }
+#benchmark-explorer .cmp-matrix td small { display: block; color: var(--ink-muted); font-size: 0.7rem; font-weight: 400; }
+#benchmark-explorer .overview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; margin: 0 0 0.5rem; }
+#benchmark-explorer .overview-modes { margin-left: auto; }
+#benchmark-explorer .overview-bar > :first-child { margin-right: 0; }
+#benchmark-explorer .overview-bar .overview-metric-field { display: inline-flex; flex-direction: row; align-items: center; gap: 0.5rem; min-width: 0; margin: 0; color: var(--ink-muted); font-size: 0.85rem; }
+#benchmark-explorer .overview-bar .overview-metric-field > span { white-space: nowrap; }
+#benchmark-explorer .overview-metric-select {
+  min-width: 0;
+  max-width: min(26rem, 100%);
+  height: var(--control-height, 36px);
+  padding: 0 0.55rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--ink-strong);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+}
+#benchmark-explorer .overview-direction { color: var(--ink-muted); font-size: 0.8rem; white-space: nowrap; }
+#benchmark-explorer .overview-show-all { min-height: 30px; padding: 0 0.5rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); color: var(--link); font-size: 0.8rem; font-weight: 500; }
+#benchmark-explorer .overview-show-all:hover { background: var(--surface-soft); }
+#benchmark-explorer .overview-run-nav { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--ink-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#benchmark-explorer .overview-run-nav select { height: 30px; max-width: 11.5rem; padding: 0 0.45rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-strong); font-family: var(--font-mono); font-size: 0.76rem; }
+#benchmark-explorer .overview-run-nav button { width: 30px; height: 30px; padding: 0; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-strong); font-size: 0.85rem; line-height: 1; }
+#benchmark-explorer .overview-run-nav button:hover:not(:disabled) { background: var(--surface-soft); }
+#benchmark-explorer .overview-disclosure { margin: 0.55rem 0 0.35rem; color: var(--ink-muted); font-size: 0.78rem; line-height: 1.45; }
+#benchmark-explorer .overview-disclosure p { margin: 0.15rem 0; }
+#benchmark-explorer .overview-disclosure a { color: inherit; text-decoration: underline; text-decoration-color: var(--hairline); }
+#benchmark-explorer .overview-chart-wrap { position: relative; width: 100%; min-width: 0; overflow: clip; }
+#benchmark-explorer .overview-empty { margin: 0; padding: 1.5rem 1rem; border: 1px dashed var(--hairline); border-radius: var(--radius); color: var(--ink-muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+#benchmark-explorer .overview-tooltip {
+  position: absolute;
+  top: 10px;
+  z-index: 12;
+  min-width: 11rem;
+  max-width: min(18rem, calc(100% - 8px));
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+#benchmark-explorer .overview-tooltip-head { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.3rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--hairline); color: var(--ink-strong); font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; }
+#benchmark-explorer .overview-tooltip-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.1rem 0; }
+#benchmark-explorer .overview-tooltip-name { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#benchmark-explorer .overview-tooltip-val { flex: 0 0 auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#benchmark-explorer .overview-tooltip-hint { margin-top: 0.3rem; padding-top: 0.25rem; border-top: 1px solid var(--hairline); color: var(--ink-muted); font-size: 0.7rem; }
+#benchmark-explorer .overview-svg { display: block; width: 100%; max-width: 100%; height: 360px; overflow: visible; color: var(--ink-muted); touch-action: pan-y; }
+#benchmark-explorer .overview-svg text { fill: var(--ink-muted); font: 11px var(--font-mono); font-variant-numeric: tabular-nums; }
+#benchmark-explorer .overview-grid { stroke: var(--hairline); stroke-width: 1; shape-rendering: crispEdges; }
+#benchmark-explorer .overview-axis-label { fill: var(--ink-muted); }
+#benchmark-explorer .overview-axis-title { fill: var(--ink-muted); font-size: 11px; }
+#benchmark-explorer .overview-baseline { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.8; }
+#benchmark-explorer .overview-stem { stroke: var(--series-color, var(--link)); stroke-width: 1.5; opacity: 0.6; }
+#benchmark-explorer .overview-range { stroke: var(--series-color, var(--link)); stroke-width: 2; opacity: 0.5; }
+#benchmark-explorer .overview-proposed { fill: var(--canvas); stroke: var(--series-color, var(--link)); stroke-width: 2.2; }
+#benchmark-explorer .overview-line { fill: none; stroke: var(--series-color, var(--link)); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: opacity 140ms ease, stroke-width 140ms ease; }
+#benchmark-explorer .overview-line.is-focused { stroke-width: 3; opacity: 1; }
+#benchmark-explorer .overview-line.is-dimmed { opacity: 0.16; }
+#benchmark-explorer .overview-runner-line { fill: none; stroke: var(--series-color, var(--ink-muted)); stroke-width: 1.4; stroke-dasharray: 1.5 4; stroke-linecap: round; }
+#benchmark-explorer .overview-proposal-line { fill: none; stroke: var(--series-color, var(--link)); stroke-width: 1.8; stroke-dasharray: 6 4; }
+#benchmark-explorer .overview-crosshair { stroke: var(--ink-strong); stroke-width: 1; opacity: 0.45; pointer-events: none; }
+#benchmark-explorer .overview-marker { fill: var(--canvas); stroke: var(--series-color, var(--link)); stroke-width: 2; transition: opacity 140ms ease; }
+#benchmark-explorer .overview-marker-interior { opacity: 0; pointer-events: none; }
+#benchmark-explorer .overview-marker-interior.is-focused, #benchmark-explorer .overview-marker-interior.is-active-run { opacity: 1; pointer-events: auto; }
+#benchmark-explorer .overview-marker.is-dimmed { opacity: 0.14; }
+#benchmark-explorer .overview-marker-interior.is-dimmed:not(.is-active-run) { opacity: 0; }
+#benchmark-explorer .overview-anchor-mark { fill: var(--series-color, var(--ink-muted)); stroke: var(--canvas); stroke-width: 1.5; }
+#benchmark-explorer .overview-direct-label { fill: var(--series-color, var(--ink-strong)); font: 500 11px var(--font-sans); paint-order: stroke; stroke: var(--canvas); stroke-width: 3px; stroke-linejoin: round; }
+#benchmark-explorer .overview-direct-label.is-dimmed { opacity: 0.3; }
+#benchmark-explorer .overview-hit { fill: transparent; stroke: none; cursor: crosshair; }
+#benchmark-explorer .overview-svg:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
+
+/* Active / locked run bar directly under the chart X-axis. */
+#benchmark-explorer .overview-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.9rem;
+  min-height: 2.65rem;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+#benchmark-explorer .overview-inspector-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.85rem; min-width: 0; }
+#benchmark-explorer .overview-inspector-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: auto; }
+#benchmark-explorer .overview-inspector.is-locked { border-color: var(--link); box-shadow: inset 2px 0 0 var(--link); }
+#benchmark-explorer .overview-inspector :is(time, .overview-inspector-note) { color: var(--ink-muted); }
+#benchmark-explorer .overview-inspector code { font-family: var(--font-mono); font-size: 0.78rem; }
+#benchmark-explorer .overview-inspector .overview-lock-btn { min-height: 30px; padding: 0 0.6rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-strong); font-size: 0.78rem; font-weight: 500; }
+#benchmark-explorer .overview-inspector .overview-lock-btn:hover { background: var(--surface-soft); }
+#benchmark-explorer .overview-inspector .overview-pin-btn[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--accent-soft); color: var(--ink-strong); font-weight: 600; }
+
+/* Synchronized workload table under the chart.
+   Keep <td> as display: table-cell so row borders stay ruler-straight! */
+#benchmark-explorer .ci-workload-table { width: 100%; min-width: 0; margin: 0.5rem 0 0; border-collapse: collapse; font-size: 0.875rem; }
+#benchmark-explorer .ci-workload-table :is(th, td) { padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: middle; }
+#benchmark-explorer .ci-workload-table thead th { padding-block: 0.45rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .ci-workload-table thead th.is-numeric { text-align: right; }
+#benchmark-explorer .ci-workload-table thead th .ci-sort-btn { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#benchmark-explorer .ci-workload-table thead th .ci-sort-btn:hover, #benchmark-explorer .ci-workload-table thead th[aria-sort]:not([aria-sort="none"]) .ci-sort-btn { color: var(--ink-strong); }
+#benchmark-explorer .ci-workload-table tr:not(.ci-workload-details) > :is(th, td):first-child { width: 2.25rem; padding-left: 0.25rem; text-align: center; }
+#benchmark-explorer .ci-workload-details > td { text-align: left; }
+#benchmark-explorer .ci-workload-table col.col-check { width: 2.25rem; }
+#benchmark-explorer .ci-workload-table col.col-index { width: 6.25rem; }
+#benchmark-explorer .ci-workload-table col.col-step { width: 5.5rem; }
+#benchmark-explorer .ci-workload-table col.col-latest { width: 6.75rem; }
+#benchmark-explorer .ci-workload-table col.col-actions { width: 8.5rem; }
+#benchmark-explorer .ci-workload-table tbody tr.ci-workload-row { height: 46px; transition: background-color 120ms ease, opacity 120ms ease; }
+#benchmark-explorer .ci-workload-table tbody tr.ci-workload-row:hover, #benchmark-explorer .ci-workload-table tbody tr.ci-workload-row.is-focused { background: var(--surface-soft); }
+#benchmark-explorer .ci-workload-table tbody tr.ci-workload-row.is-focused { box-shadow: inset 2px 0 0 var(--series-color, var(--link)); }
+#benchmark-explorer .ci-workload-table tbody tr.ci-workload-row.is-dimmed { opacity: 1; }
+#benchmark-explorer .ci-workload-table tbody tr.ci-workload-row.is-dimmed :is(.ci-workload-label, .ci-index, .ci-step, .ci-latest) { color: var(--ink-muted); }
+#benchmark-explorer .ci-workload-table tbody tr[data-hidden="true"] { opacity: 1; }
+#benchmark-explorer .ci-workload-table tbody tr[data-hidden="true"] :is(.ci-workload-label, .ci-index, .ci-step, .ci-latest) { color: var(--ink-muted); font-weight: 400; }
+#benchmark-explorer .ci-workload-table tbody tr[data-hidden="true"] .series-swatch { opacity: 0.4; }
+#benchmark-explorer .ci-workload-table .is-numeric, #benchmark-explorer .ci-workload-table :is(.ci-index, .ci-step, .ci-latest) { font-family: var(--font-mono); font-size: 0.82rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#benchmark-explorer .ci-workload-name-inner { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+#benchmark-explorer .ci-workload-label { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink-strong); font: 500 0.875rem/1.3 var(--font-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#benchmark-explorer .ci-workload-label:hover { color: var(--link); text-decoration: underline; text-underline-offset: 0.18em; }
+#benchmark-explorer .ci-workload-sub { display: block; color: var(--ink-muted); font-size: 0.75rem; font-weight: 400; }
+#benchmark-explorer .series-swatch { flex: 0 0 auto; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--series-color, var(--link)); }
+#benchmark-explorer .series-swatch[data-shape="circle"] { width: 9px; height: 9px; border-radius: 50%; }
+#benchmark-explorer .series-swatch[data-shape="square"] { width: 9px; height: 9px; border-radius: 1px; }
+#benchmark-explorer .series-swatch[data-shape="diamond"] { width: 8px; height: 8px; border-radius: 1px; rotate: 45deg; }
+#benchmark-explorer .ci-workload-table input[type="checkbox"] { accent-color: var(--series-color, var(--link)); vertical-align: middle; }
+#benchmark-explorer .ci-workload-only { flex: 0 0 auto; min-height: 24px; padding: 0 0.45rem; border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink-muted); font-size: 0.74rem; opacity: 0; }
+#benchmark-explorer .ci-workload-table tr:is(:hover, :focus-within, .is-focused) .ci-workload-only, #benchmark-explorer .ci-workload-only[aria-pressed="true"] { opacity: 1; }
+#benchmark-explorer .ci-workload-only:hover { border-color: var(--hairline); color: var(--ink-strong); }
+#benchmark-explorer .ci-workload-only[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer .ci-actions-inner { display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; white-space: nowrap; }
+#benchmark-explorer :is(.ci-workload-actions, .ci-actions-inner) button { min-height: 28px; padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--link); font-size: 0.8rem; }
+#benchmark-explorer :is(.ci-workload-actions, .ci-actions-inner) button:hover { border-color: var(--hairline); background: var(--surface); }
+#benchmark-explorer :is(.ci-workload-actions, .ci-actions-inner) button[aria-expanded="true"] { border-color: var(--hairline); background: var(--surface); color: var(--ink-strong); }
+#benchmark-explorer :is(.ci-workload-actions, .ci-actions-inner) button[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer .ci-workload-status { color: var(--ink-muted); font-size: 0.75rem; }
+#benchmark-explorer .ci-workload-details > td { padding: 0.75rem 1rem 1rem 2.75rem; background: var(--surface-soft); border-bottom: 1px solid var(--hairline); }
+#benchmark-explorer .ci-workload-details { height: auto; }
+#benchmark-explorer .ci-details-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1.25rem; margin: 0 0 0.65rem; font-size: 0.82rem; }
+#benchmark-explorer .ci-details-grid dt { color: var(--ink-muted); font-weight: 500; }
+#benchmark-explorer .ci-details-grid dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+#benchmark-explorer .ci-details-grid dd code { font-family: var(--font-mono); font-size: 0.78rem; }
+#benchmark-explorer .ci-details-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.5rem 0 0.25rem; font-size: 0.8rem; }
+#benchmark-explorer .ci-workload-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+
+/* Within-commit comparison (same run, paired variants). */
+#benchmark-explorer .ci-within-commit { margin: 1.75rem 0 0; padding: 1.25rem 0 0; border-top: 1px solid var(--hairline); }
+#benchmark-explorer .ci-within-commit h3 { margin: 0; color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.15rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+#benchmark-explorer .ci-within-commit > p { max-width: 72ch; margin: 0.35rem 0 0.75rem; color: var(--ink-muted); font-size: 0.8rem; }
+#benchmark-explorer .ci-within-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; min-height: 48px; padding: 0.45rem 0; border-bottom: 1px solid var(--hairline); font-size: 0.875rem; }
+#benchmark-explorer .ci-within-row > :first-child { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+#benchmark-explorer .ci-ratio-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 0 0.55rem; border: 1px solid currentColor; border-radius: var(--control-radius); font-family: var(--font-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#benchmark-explorer .ci-within-row button { min-height: 30px; padding: 0 0.6rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font-size: 0.8rem; }
+
+/* Single-capture (non-CI) workloads in History: one compact row, no one-dot chart. */
+#benchmark-explorer .list-compact-single { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.35rem 1rem; min-height: 48px; padding: 0.45rem 0; border-bottom: 1px solid var(--hairline); font-size: 0.875rem; }
+#benchmark-explorer .list-compact-single .list-row-name { color: var(--ink-strong); font-weight: 500; }
+#benchmark-explorer .list-compact-single .list-current-value { font-family: var(--font-mono); text-align: right; }
+#benchmark-explorer .list-compact-single :is(time, .list-compact-commit) { color: var(--ink-muted); font-family: var(--font-mono); font-size: 0.78rem; white-space: nowrap; }
+
+/* Pinboard: full choices for exact captures the reader kept. */
+#benchmark-explorer .list-pinboard { margin: 0 0 1.25rem; padding: 0.9rem 1rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); scroll-margin-top: calc(var(--portal-header-height, 56px) + 1rem); }
+#benchmark-explorer :is(.list-pin-heading, .list-pin-actions, .list-case-heading) { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
+#benchmark-explorer :is(.list-pinboard, .list-case) h2 { margin: 0; color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.15rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); overflow-wrap: anywhere; }
+#benchmark-explorer :is(.list-pinboard, .list-case) h3 { margin: 0; color: var(--ink-strong); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
 #benchmark-explorer .list-pin-actions { justify-content: flex-end; }
-#benchmark-explorer .list-pin-status, #benchmark-explorer .list-meta { margin: .4rem 0; color: var(--ink-muted); font-size: .75rem; overflow-wrap: anywhere; }
-#benchmark-explorer .list-pin-workload { margin-top: .8rem; min-width: 0; }
-#benchmark-explorer .list-pin-group { margin-top: .35rem; min-width: 0; }
+#benchmark-explorer :is(.list-pin-status, .list-meta) { margin: 0.4rem 0; color: var(--ink-muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+#benchmark-explorer .list-pin-workload { margin-top: 0.8rem; min-width: 0; }
+#benchmark-explorer .list-pin-group { margin-top: 0.35rem; min-width: 0; }
 #benchmark-explorer .list-pin-group + .list-pin-group { margin-top: 1.2rem; }
-#benchmark-explorer .list-pin-columns { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
-#benchmark-explorer .list-pin-columns > .list-row-note { margin-right: 6.5rem; text-align: right; }
-#benchmark-explorer .list-pin-row { display: grid; grid-template-columns: 1.2rem minmax(7rem,1fr) minmax(7rem,auto) auto 1.5rem; align-items: center; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--hairline); }
-#benchmark-explorer .list-pin-row-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .6rem; min-width: 0; overflow-wrap: anywhere; }
-#benchmark-explorer .list-pin-row-identity > .list-row-note, #benchmark-explorer .list-pin-row-identity > .list-row-warning { flex-basis: 100%; }
-#benchmark-explorer .list-pin-row-value { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#benchmark-explorer .list-pin-row .list-pin-details { grid-column: 1/-1; min-width: 0; }
-#benchmark-explorer .list-pin-group > .list-options { margin-top: .4rem; }
-#benchmark-explorer .list-pin-check { display: inline-flex; align-items: center; min-height: 2rem; font-size: .75rem; }
-#benchmark-explorer .list-pin-detail-toggle, #benchmark-explorer .list-unpin { font-size: .75rem; }
-#benchmark-explorer input[type=checkbox] { accent-color: var(--link); width: 1rem; height: 1rem; }
-#benchmark-explorer .list-views { display: flex; }
-#benchmark-explorer .list-views button + button { border-left: 0; }
-#benchmark-explorer button[aria-pressed=true], #benchmark-explorer .list-active { color: var(--canvas); background: var(--ink-strong); border-color: var(--ink-strong); }
-#benchmark-explorer button:disabled { opacity: .5; cursor: default; }
-#benchmark-explorer #list-pin-jump { font-size: .75rem; }
-#benchmark-explorer .list-scope { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .7rem; }
-#benchmark-explorer .list-case { padding: .9rem 0; border-bottom: 1px solid var(--hairline); min-width: 0; scroll-margin-top: 5rem; }
-#benchmark-explorer .list-tags { display: flex; flex-wrap: wrap; gap: .5rem; }
-#benchmark-explorer .list-tags button { color: var(--link); padding-block: 0; }
-#benchmark-explorer .list-workload { margin-left: .7rem; font-size: .8rem; font-weight: 400; overflow-wrap: anywhere; }
-#benchmark-explorer .list-case-context { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .4rem 0; color: var(--ink-muted); font-size: .7rem; }
-#benchmark-explorer .list-select { display: inline-flex; flex-direction: column; gap: .25rem; min-width: 0; max-width: 100%; margin: .5rem .6rem .5rem 0; color: var(--ink-muted); font-size: .75rem; }
-#benchmark-explorer .list-select select { width: 100%; max-width: 38rem; min-width: 0; padding: .4rem .5rem; border: 1px solid var(--hairline); border-radius: 0; color: var(--ink-strong); background: var(--canvas); font-size: .8rem; text-overflow: ellipsis; }
-#benchmark-explorer .list-options summary, #benchmark-explorer .list-evidence summary { color: var(--link); cursor: pointer; font-size: .75rem; }
-#benchmark-explorer .list-case-footer { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-top: .3rem; }
+#benchmark-explorer .list-pin-columns { display: grid; grid-template-columns: 1.2rem minmax(7rem, 1fr) minmax(7rem, auto) auto 1.5rem; align-items: baseline; gap: 0.6rem; }
+#benchmark-explorer .list-pin-columns > :first-child { grid-column: 1 / 3; }
+#benchmark-explorer .list-pin-columns > .list-row-note { grid-column: 3; margin: 0; text-align: right; }
+#benchmark-explorer .list-pin-row { display: grid; grid-template-columns: 1.2rem minmax(7rem, 1fr) minmax(7rem, auto) auto 1.5rem; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-top: 1px solid var(--hairline); }
+#benchmark-explorer .list-pin-row-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.1rem 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+#benchmark-explorer .list-pin-row-identity > :is(.list-row-note, .list-row-warning) { flex-basis: 100%; }
+#benchmark-explorer .list-pin-row-value { font-family: var(--font-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+#benchmark-explorer .list-pin-row .list-pin-details { grid-column: 1 / -1; min-width: 0; }
+#benchmark-explorer .list-pin-group > .list-options { margin-top: 0.4rem; }
+#benchmark-explorer .list-pin-check { display: inline-flex; align-items: center; min-height: 2rem; font-size: 0.8rem; }
+#benchmark-explorer :is(.list-pin-detail-toggle, .list-unpin) { font-size: 0.8rem; }
+#benchmark-explorer input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--link); }
+
+/* Pressed toggles default to a solid fill; tabs and segmented controls override it. */
+#benchmark-explorer button[aria-pressed="true"], #benchmark-explorer .list-active { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer button:disabled { opacity: 0.5; cursor: default; }
+
+/* Benchmark / workload / tag scope chips from the list. */
+#benchmark-explorer .list-scope { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
+#benchmark-explorer .list-scope:empty { display: none; }
+#benchmark-explorer .list-scope .explorer-button { height: 30px; padding: 0 0.7rem; border-radius: var(--control-radius); background: var(--accent-soft); font-size: 0.8rem; font-weight: 500; }
+
+/* Per-benchmark cases (Compare view and catalogue grouping). */
+#benchmark-explorer .list-case { min-width: 0; padding: 0.9rem 1.05rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); scroll-margin-top: calc(var(--portal-header-height, 56px) + 1rem); }
+#benchmark-explorer .list-case h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; font-size: 1.05rem; }
+#benchmark-explorer .list-tags { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; }
+#benchmark-explorer .list-tags button { min-height: 26px; padding: 0; color: var(--link); font-family: var(--font-mono); font-size: 0.75rem; }
+#benchmark-explorer .list-workload { padding: 0.08rem 0.42rem; border-radius: var(--radius); background: var(--surface-soft); color: var(--ink-strong); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 500; overflow-wrap: anywhere; }
+#benchmark-explorer .list-case-context { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0; margin: 0.3rem 0 0.6rem; color: var(--ink-muted); font-size: 0.78rem; }
+#benchmark-explorer .list-case-context > span + span::before { content: "·"; margin-inline: 0.45rem; color: var(--ink-muted); opacity: 0.65; }
+#benchmark-explorer .list-select { display: inline-flex; flex-direction: column; gap: 0.25rem; min-width: 0; max-width: 100%; margin: 0.5rem 0.6rem 0.5rem 0; color: var(--ink-muted); font-size: 0.8rem; }
+#benchmark-explorer .list-select select { width: 100%; max-width: 38rem; min-width: 0; height: var(--control-height, 38px); padding: 0 0.5rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font-size: 0.85rem; text-overflow: ellipsis; }
+#benchmark-explorer :is(.list-options, .list-evidence) summary { color: var(--link); cursor: pointer; font-size: 0.8rem; }
+#benchmark-explorer .list-case-footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1.15rem; margin-top: 0.6rem; padding-top: 0.55rem; border-top: 1px solid var(--hairline); font-size: 0.8rem; }
+#benchmark-explorer .list-case-report-link { margin-left: auto; font-size: 0.8rem; white-space: nowrap; }
 #benchmark-explorer .list-case-footer:has(details[open]) { display: block; }
-#benchmark-explorer .list-options[open], #benchmark-explorer .list-evidence[open] { margin-block: .7rem; }
-#benchmark-explorer .list-histories { display: grid; gap: .35rem; }
-#benchmark-explorer .list-history { display: grid; grid-template-columns: minmax(9rem,1fr) minmax(12rem,2fr) minmax(6rem,auto) auto; align-items: center; gap: .65rem; min-width: 0; }
-#benchmark-explorer .list-history-name, #benchmark-explorer .list-row-name { min-width: 0; overflow-wrap: anywhere; }
+#benchmark-explorer .list-case-footer:has(details[open]) .list-case-report-link { display: inline-block; margin: 0.35rem 0 0; }
+#benchmark-explorer :is(.list-options, .list-evidence)[open] { margin-block: 0.55rem; }
+
+/* Per-record histories and inline plots. */
+#benchmark-explorer .list-histories { display: grid; gap: 0.35rem; }
+#benchmark-explorer .list-history { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 2fr) minmax(6rem, auto) auto; align-items: center; gap: 0.65rem; min-width: 0; }
+#benchmark-explorer :is(.list-history-name, .list-row-name) { min-width: 0; overflow-wrap: anywhere; }
 #benchmark-explorer .list-history-value { text-align: right; }
-#benchmark-explorer .list-current-value { font-size: .95rem; font-variant-numeric: tabular-nums; }
+#benchmark-explorer .list-current-value { font-family: var(--font-mono); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 #benchmark-explorer .list-chart { position: relative; width: 100%; min-width: 0; min-height: 178px; }
 #benchmark-explorer .list-chart svg { display: block; width: 100%; max-width: 100%; height: auto; overflow: visible; }
 #benchmark-explorer .list-chart text { fill: var(--ink-muted); font: 11px var(--font-mono); }
@@ -48,76 +376,267 @@
 #benchmark-explorer .list-history-plot { min-height: 92px; }
 #benchmark-explorer .list-inline-plot { min-height: 32px; }
 #benchmark-explorer .list-grid { stroke: var(--hairline); stroke-width: 1; }
-#benchmark-explorer .list-reference { stroke: var(--ink-muted); stroke-width: 1; }
-#benchmark-explorer .list-trend, #benchmark-explorer .list-range { stroke: var(--link); stroke-width: 1.5; }
+#benchmark-explorer .list-reference { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+#benchmark-explorer :is(.list-trend, .list-range) { stroke: var(--series-color, var(--link)); stroke-width: 1.5; }
 #benchmark-explorer .list-runners { stroke: var(--ink-muted); stroke-dasharray: 2 4; }
 #benchmark-explorer .list-proposals { stroke-dasharray: 5 4; }
-#benchmark-explorer .list-point { fill: var(--link); stroke: var(--link); stroke-width: 1.5; }
+#benchmark-explorer .list-inline-track { fill: var(--surface-soft); }
+#benchmark-explorer .list-is-reference .list-inline-track { fill: var(--hairline); opacity: 0.7; }
+#benchmark-explorer .list-point { fill: var(--series-color, var(--link)); stroke: var(--series-color, var(--link)); stroke-width: 1.5; }
 #benchmark-explorer .list-proposed { fill: var(--canvas); }
-#benchmark-explorer .list-mark, #benchmark-explorer [data-list-reference-row] { cursor: pointer; }
-#benchmark-explorer .list-chart .list-history-hit { position: absolute; transform: translate(-50%,-50%); width: 28px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; }
-#benchmark-explorer .list-chart .list-history-hit:hover, #benchmark-explorer .list-chart .list-history-hit[aria-pressed=true] { background: transparent; color: inherit; }
-#benchmark-explorer .list-identity { display: flex; flex-wrap: wrap; gap: .2rem .7rem; margin: .4rem 0; font-size: .7rem; color: var(--ink-muted); overflow-wrap: anywhere; }
-#benchmark-explorer .list-compact-identity { margin: .1rem 0; gap: .2rem .5rem; }
+#benchmark-explorer :is(.list-mark, [data-list-reference-row]) { cursor: pointer; }
+#benchmark-explorer .list-chart .list-history-hit { position: absolute; width: 28px; height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; transform: translate(-50%, -50%); }
+#benchmark-explorer .list-chart .list-history-hit:is(:hover, [aria-pressed="true"]) { border: 0; background: transparent; color: inherit; }
+#benchmark-explorer .list-identity { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; margin: 0.4rem 0; color: var(--ink-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+#benchmark-explorer .list-compact-identity { display: inline-flex; align-items: baseline; gap: 0.2rem 0.4rem; margin: 0; font-family: var(--font-mono); font-size: 0.74rem; }
 #benchmark-explorer .list-proposal-label { color: var(--link); }
-#benchmark-explorer .list-record-label { font-size: .8rem; overflow-wrap: anywhere; }
-#benchmark-explorer .list-comparison-row { display: grid; grid-template-columns: minmax(9rem,1fr) minmax(3rem,1.3fr) minmax(3.8rem,auto) minmax(4.5rem,auto) auto; align-items: center; gap: .5rem; padding: .3rem .35rem; }
-#benchmark-explorer .list-comparison-row:hover, #benchmark-explorer .list-is-reference { background: var(--surface-soft); }
-#benchmark-explorer .list-reference-choice, #benchmark-explorer .list-reference-choice[aria-pressed=true] { padding: 0; color: var(--ink-strong); background: transparent; border: 0; text-align: left; font-size: .8rem; }
-#benchmark-explorer .list-row-ratio { font-size: 1.1rem; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-#benchmark-explorer .list-row-ratio[data-rank=better] { color: light-dark(#28754d,#8ccea8); }
-#benchmark-explorer .list-row-ratio[data-rank=worse] { color: light-dark(#ad493e,#edac99); }
-#benchmark-explorer .list-row-median { font-size: .75rem; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
-#benchmark-explorer .list-absolute-value { font-size: 1rem; }
-#benchmark-explorer .list-row-note { display: block; color: var(--ink-muted); font-size: .7rem; }
-#benchmark-explorer .list-row-warning { grid-column: 1/-1; margin: .1rem 0; color: var(--ink-muted); font-size: .7rem; overflow-wrap: anywhere; }
-#benchmark-explorer .list-chart-caption { margin: .2rem 0; color: var(--ink-muted); font-size: .7rem; }
-#benchmark-explorer .list-help { margin: .35rem 0; }
-#benchmark-explorer .list-duplicate { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-block: .4rem; font-size: .75rem; }
+#benchmark-explorer .list-record-label { font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+
+/* Compare cards: ratios against one chosen reference. */
+#benchmark-explorer .list-comparison { display: flex; flex-direction: column; gap: 0.15rem; }
+#benchmark-explorer .list-comparison-row { display: grid; grid-template-columns: minmax(11rem, 1.1fr) minmax(5rem, 1.35fr) minmax(4.6rem, auto) minmax(5rem, auto) auto; align-items: center; gap: 0.45rem 0.7rem; min-height: 38px; padding: 0.3rem 0.55rem; border-radius: var(--radius); transition: background-color 120ms ease; }
+#benchmark-explorer .list-comparison-row .list-row-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; min-width: 0; }
+#benchmark-explorer .list-ref-badge { padding: 0.05rem 0.38rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-muted); font-family: var(--font-mono); font-size: 0.68rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .list-comparison-row-unavailable { min-height: 32px; padding-block: 0.2rem; color: var(--ink-muted); }
+#benchmark-explorer .list-comparison-row-unavailable .list-inline-plot { display: none; }
+#benchmark-explorer .list-comparison-row-unavailable .list-row-warning { grid-column: 2 / 4; grid-row: 1; margin: 0; font-size: 0.76rem; }
+#benchmark-explorer .list-comparison-row-unavailable .list-row-median { grid-column: 4; grid-row: 1; color: var(--ink-muted); }
+#benchmark-explorer .list-comparison-row-unavailable .list-pin-button { grid-column: 5; grid-row: 1; }
+#benchmark-explorer .list-comparison-row:hover { background: var(--surface-soft); }
+#benchmark-explorer .list-comparison-row.list-is-reference { background: var(--surface-soft); box-shadow: inset 2px 0 0 var(--link); }
+#benchmark-explorer .list-reference-choice, #benchmark-explorer .list-reference-choice[aria-pressed="true"] { min-height: auto; padding: 0; border: 0; background: transparent; color: var(--ink-strong); font-size: 0.875rem; font-weight: 500; text-align: left; }
+#benchmark-explorer .list-is-reference .list-reference-choice { font-weight: 600; }
+#benchmark-explorer .list-row-ratio { font-family: var(--font-mono); font-size: 0.92rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#benchmark-explorer .list-row-ratio[data-rank="better"] { color: var(--delta-faster); }
+#benchmark-explorer .list-row-ratio[data-rank="worse"] { color: var(--delta-slower); }
+#benchmark-explorer .list-row-median { font-family: var(--font-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#benchmark-explorer .list-absolute-value { font-size: 0.92rem; font-weight: 500; }
+#benchmark-explorer .list-row-note { display: inline-block; color: var(--ink-muted); font-size: 0.74rem; }
+#benchmark-explorer .list-row-warning { grid-column: 1 / -1; margin: 0.1rem 0; color: var(--ink-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
+#benchmark-explorer .list-chart-caption { margin: 0.35rem 0 0; color: var(--ink-muted); font-size: 0.75rem; }
+#benchmark-explorer .list-duplicate { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-block: 0.4rem; font-size: 0.8rem; }
 #benchmark-explorer .list-case-pinned .list-duplicate { margin-block: 0; }
-#benchmark-explorer .list-case-pinned h2 { font-size: .8rem; }
-#benchmark-explorer .list-evidence-group { margin-top: .8rem; }
+#benchmark-explorer .list-case-pinned h2 { font-size: 1rem; }
+#benchmark-explorer .list-pin-button { min-height: 28px; min-width: 3.4rem; padding: 0.18rem 0.55rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--canvas); color: var(--ink-muted); font-size: 0.76rem; font-weight: 500; text-decoration: none; }
+#benchmark-explorer .list-pin-button:not([aria-pressed="true"]):hover { border-color: color-mix(in srgb, var(--link) 45%, var(--hairline)); color: var(--ink-strong); text-decoration: none; }
+#benchmark-explorer .list-pin-button[aria-pressed="true"], #benchmark-explorer .list-pin-button[aria-pressed="true"]:hover { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); text-decoration: none; }
+
+/* How to read. */
+#benchmark-explorer .list-help { margin: 0.5rem 0 0; }
+#benchmark-explorer .list-help > summary { display: list-item; width: fit-content; padding-block: 0.35rem; color: var(--ink-muted); font-size: 0.82rem; cursor: pointer; }
+#benchmark-explorer .list-help[open] > summary { color: var(--ink-strong); }
+#benchmark-explorer #list-help-content { max-width: 72ch; color: var(--ink-muted); font-size: 0.82rem; line-height: 1.55; }
+
+/* Evidence tables and metadata. */
+#benchmark-explorer .list-evidence-group { margin-top: 0.8rem; }
 #benchmark-explorer .list-evidence-group h3 { overflow-wrap: anywhere; }
-#benchmark-explorer .list-evidence-links { margin-block: .5rem; }
-#benchmark-explorer .list-pin-button { min-width: 3rem; font-size: .75rem; padding: .3rem; }
+#benchmark-explorer .list-evidence-links { margin-block: 0.5rem; }
 #benchmark-explorer .list-table-wrap { max-width: 100%; overflow-x: auto; }
-#benchmark-explorer .list-evidence-table { width: 100%; border-collapse: collapse; font-size: .75rem; table-layout: fixed; }
+#benchmark-explorer .list-evidence-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; table-layout: fixed; }
 #benchmark-explorer .list-evidence-table td { overflow-wrap: anywhere; }
-#benchmark-explorer .list-evidence-table th, #benchmark-explorer .list-evidence-table td { padding: .4rem .5rem; }
-#benchmark-explorer .list-evidence-table[data-all-qualified=true] th:last-child { width: 4.5rem; }
-#benchmark-explorer .list-evidence-table td > a { display: block; margin-bottom: .4rem; }
-#benchmark-explorer .list-evidence-table td > button { margin-top: .4rem; }
-#benchmark-explorer .list-metadata { margin-top: .8rem; }
-#benchmark-explorer .list-metadata pre { padding: .6rem; color: var(--ink-muted); background: var(--surface-soft); white-space: pre-wrap; overflow-wrap: anywhere; font: .75rem/1.6 var(--font-mono); }
-.preview-notice .preview-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem 1.2rem; }
-@media(max-width: 48rem) {
- #benchmark-explorer .list-pin-actions { justify-content: flex-start; }
- #benchmark-explorer .list-select { width: 100%; margin-right: 0; }
- #benchmark-explorer .list-evidence-table { min-width: 35rem; }
- #benchmark-explorer .list-history { grid-template-columns: minmax(0,1fr) minmax(5rem,auto) auto; gap: .25rem .5rem; }
- #benchmark-explorer .list-history-plot { grid-row: 2; grid-column: 1/-1; }
- #benchmark-explorer .list-history .list-pin-button { grid-column: 3; grid-row: 1; }
+#benchmark-explorer .list-evidence-table :is(th, td) { padding: 0.45rem 0.5rem; }
+#benchmark-explorer .list-evidence-table[data-all-qualified="true"] th:last-child { width: 4.5rem; }
+#benchmark-explorer .list-evidence-table td > a { display: block; margin-bottom: 0.4rem; }
+#benchmark-explorer .list-evidence-table td > button { margin-top: 0.4rem; }
+#benchmark-explorer .list-metadata { margin-top: 0.8rem; }
+#benchmark-explorer .list-metadata pre { padding: 0.6rem; background: var(--surface-soft); color: var(--ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; font: 0.75rem/1.6 var(--font-mono); }
+
+/* Proposed-PR banner above the list. */
+.preview-notice { box-sizing: border-box; max-width: calc(82rem - 64px); margin: 1rem auto 0; padding: 0.85rem 1rem; border: 1px dashed var(--link); border-radius: var(--radius); background: var(--surface); font-size: 0.875rem; }
+.preview-notice .preview-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+
+@media (max-width: 52rem) {
+  .preview-notice { margin-inline: 16px; }
+  #benchmark-explorer .list-overview { margin-top: 0.6rem; padding-bottom: 1rem; }
+  #benchmark-explorer .list-overview .list-case-heading { display: none; }
+  #benchmark-explorer .ci-metric-bar { gap: 0.45rem; margin-bottom: 0.5rem; }
+  #benchmark-explorer .ci-metric-controls { width: 100%; justify-content: space-between; }
+  #benchmark-explorer .ci-sparkline { display: none; }
+  #benchmark-explorer .cmp-study-tabs { flex-wrap: wrap; gap: 0 1rem; overflow-x: visible; }
+  #benchmark-explorer .cmp-card { padding: 0.85rem; }
+  #benchmark-explorer .cmp-card-controls { width: 100%; }
+  #benchmark-explorer .cmp-card-controls label { flex: 1 1 100%; }
+  #benchmark-explorer .cmp-card-controls select { flex: 1 1 auto; max-width: 100%; }
+  #benchmark-explorer .cmp-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; }
+  #benchmark-explorer .cmp-bar-track { grid-column: 1 / -1; grid-row: 2; height: 14px; }
+  #benchmark-explorer .cmp-bar-values { grid-column: 2; grid-row: 1; }
+  #benchmark-explorer .cmp-matrix :is(th, td) { padding: 0.45rem 0.5rem; font-size: 0.76rem; }
+  #benchmark-explorer .overview-bar { gap: 0.4rem 0.5rem; margin: 0 0 0.45rem; }
+  #benchmark-explorer .overview-bar > :first-child { flex: 1 1 100%; margin-right: 0; }
+  #benchmark-explorer .overview-bar .overview-metric-field { flex: 1 1 100%; }
+  #benchmark-explorer .overview-bar .overview-metric-field > span { display: none; }
+  #benchmark-explorer .overview-metric-select { flex: 1 1 auto; width: 100%; max-width: none; height: 38px; }
+  #benchmark-explorer .overview-direction { display: none; }
+  #benchmark-explorer .overview-modes { flex: 1 1 auto; }
+  #benchmark-explorer .overview-modes button { flex: 1 1 0; height: 34px; padding: 0 0.45rem; font-size: 0.78rem; }
+  #benchmark-explorer .overview-run-nav { flex: 1 1 100%; justify-content: space-between; }
+  #benchmark-explorer .overview-run-nav select { flex: 1 1 auto; max-width: none; height: 38px; }
+  #benchmark-explorer .overview-run-nav button { width: 38px; height: 38px; }
+  #benchmark-explorer .overview-svg { height: 245px; }
+  #benchmark-explorer .ci-workload-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #benchmark-explorer :is(.ci-workload-table, .ci-workload-table tbody, .ci-workload-details) { display: block; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.75rem; height: auto; min-height: 56px; padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details)::after { content: ""; order: 5; flex: 0 0 100%; height: 0; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td { padding: 0; border: 0; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:first-child { flex: 0 0 2rem; width: auto; padding-left: 0.25rem; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:last-child { flex: 0 0 auto; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td.ci-spark { display: none; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:not(:first-child, :nth-child(2), :last-child) { order: 10; flex: 0 0 auto; text-align: left; font-size: 0.78rem; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:nth-child(4):not(:last-child) { margin-left: 2.75rem; }
+  #benchmark-explorer .ci-workload-table tbody tr:not(.ci-workload-details) > td:not(:first-child, :nth-child(2), :last-child)[data-label]::before { content: attr(data-label) " "; color: var(--ink-muted); font-family: var(--font-sans); }
+  #benchmark-explorer .ci-workload-details > td { display: block; padding: 0.25rem 0.5rem 0.9rem; }
+  #benchmark-explorer .ci-workload-only { opacity: 1; }
+  #benchmark-explorer :is(.ci-workload-actions button, .ci-workload-only, .ci-within-row button) { min-height: 44px; }
+  #benchmark-explorer .list-compact-single { grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; }
+  #benchmark-explorer .list-compact-single > :is(time, .list-compact-commit) { grid-column: 1; }
+  #benchmark-explorer .list-compact-single :is(button, .list-pin-button) { grid-column: 2; grid-row: 1 / 3; min-height: 44px; }
+  #benchmark-explorer .list-pinboard { padding: 0.75rem; }
 }
-@media(max-width: 34rem) {
- #benchmark-explorer .list-pin-columns > .list-row-note { display: none; }
- #benchmark-explorer .list-pin-row { grid-template-columns: 1.2rem minmax(0,1fr) minmax(0,1.35fr) 1.5rem; gap: .2rem .4rem; }
- #benchmark-explorer .list-pin-check { grid-column: 1; grid-row: 1/3; }
- #benchmark-explorer .list-pin-row-identity { grid-column: 2; grid-row: 1; }
- #benchmark-explorer .list-pin-row-value { grid-column: 3; grid-row: 1; }
- #benchmark-explorer .list-pin-detail-toggle { grid-column: 2/4; grid-row: 2; justify-self: end; }
- #benchmark-explorer .list-unpin { grid-column: 4; grid-row: 1/3; }
- #benchmark-explorer .list-pin-row .list-pin-details { grid-row: 3; }
- #benchmark-explorer .list-workload { display: block; margin: .2rem 0 0; }
- #benchmark-explorer .list-comparison-row { grid-template-columns: minmax(0,1fr) minmax(3.5rem,auto) minmax(3.5rem,auto) auto; gap: .2rem .35rem; }
- #benchmark-explorer .list-row-name { grid-column: 1; grid-row: 1; }
- #benchmark-explorer .list-row-ratio { grid-column: 2; grid-row: 1; font-size: 1rem; }
- #benchmark-explorer .list-row-median { grid-column: 3; grid-row: 1; }
- #benchmark-explorer .list-comparison-row .list-pin-button { grid-column: 4; grid-row: 1/3; }
- #benchmark-explorer .list-inline-plot { grid-column: 1/4; grid-row: 2; }
- #benchmark-explorer .list-row-warning { grid-row: 3; }
+@media (max-width: 48rem) {
+  #benchmark-explorer .list-pin-actions { justify-content: flex-start; }
+  #benchmark-explorer .list-select { width: 100%; margin-right: 0; }
+  #benchmark-explorer .list-evidence-table { min-width: 35rem; }
+  #benchmark-explorer .list-history { grid-template-columns: minmax(0, 1fr) minmax(5rem, auto) auto; gap: 0.25rem 0.5rem; }
+  #benchmark-explorer .list-history-plot { grid-row: 2; grid-column: 1 / -1; }
+  #benchmark-explorer .list-history .list-pin-button { grid-column: 3; grid-row: 1; }
 }
-@media(pointer: coarse) {
- #benchmark-explorer .list-pin-button, #benchmark-explorer .list-reference-choice, #benchmark-explorer .list-pin-detail-toggle, #benchmark-explorer .list-unpin, #benchmark-explorer .list-pin-check { min-height: 44px; }
- #benchmark-explorer .list-options summary, #benchmark-explorer .list-evidence summary { min-height: 44px; display: flex; align-items: center; }
- #benchmark-explorer .list-chart .list-history-hit { width: 40px; height: 44px; }
+@media (max-width: 34rem) {
+  #benchmark-explorer .list-pin-columns > .list-row-note { display: none; }
+  #benchmark-explorer .list-pin-row { grid-template-columns: 1.2rem minmax(0, 1fr) minmax(0, 1.35fr) 1.5rem; gap: 0.2rem 0.4rem; }
+  #benchmark-explorer .list-pin-check { grid-column: 1; grid-row: 1 / 3; }
+  #benchmark-explorer .list-pin-row-identity { grid-column: 2; grid-row: 1; }
+  #benchmark-explorer .list-pin-row-value { grid-column: 3; grid-row: 1; }
+  #benchmark-explorer .list-pin-detail-toggle { grid-column: 2 / 4; grid-row: 2; justify-self: end; }
+  #benchmark-explorer .list-unpin { grid-column: 4; grid-row: 1 / 3; }
+  #benchmark-explorer .list-pin-row .list-pin-details { grid-row: 3; }
+  #benchmark-explorer .list-workload { display: block; margin: 0.2rem 0 0; }
+  #benchmark-explorer .list-case { padding: 0.75rem 0.8rem; }
+  #benchmark-explorer .list-comparison-row { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.2rem 0.45rem; padding: 0.35rem 0.4rem; }
+  #benchmark-explorer .list-row-name { grid-column: 1; grid-row: 1; }
+  #benchmark-explorer .list-row-ratio { grid-column: 2; grid-row: 1; font-size: 0.88rem; }
+  #benchmark-explorer .list-row-median { grid-column: 3; grid-row: 1; }
+  #benchmark-explorer .list-comparison-row .list-pin-button { grid-column: 4; grid-row: 1 / 3; }
+  #benchmark-explorer .list-inline-plot { grid-column: 1 / 4; grid-row: 2; }
+  #benchmark-explorer .list-row-warning { grid-column: 1 / 4; grid-row: 3; }
+  #benchmark-explorer .list-comparison-row-unavailable .list-row-name { grid-column: 1 / 3; grid-row: 1; }
+  #benchmark-explorer .list-comparison-row-unavailable .list-row-median { grid-column: 3; grid-row: 1; }
+  #benchmark-explorer .list-comparison-row-unavailable .list-pin-button { grid-column: 4; grid-row: 1 / 3; }
+  #benchmark-explorer .list-comparison-row-unavailable .list-row-warning { grid-column: 1 / 4; grid-row: 2; }
+}
+@media (pointer: coarse) {
+  #benchmark-explorer :is(.list-pin-button, .list-reference-choice, .list-pin-detail-toggle, .list-unpin, .list-pin-check) { min-height: 44px; }
+  #benchmark-explorer :is(.list-options, .list-evidence) summary { display: flex; align-items: center; min-height: 44px; }
+  #benchmark-explorer .list-chart .list-history-hit { width: 40px; height: 44px; }
+}
+
+/* Miniature supergraph topology glyphs (34×20, monochrome). */
+#benchmark-explorer .topo-glyph-wrap { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--ink-strong); line-height: 0; }
+#benchmark-explorer .topo-glyph { display: block; width: 34px; height: 20px; overflow: visible; }
+#benchmark-explorer .ci-workload-row[data-hidden="true"] .topo-glyph-wrap, #benchmark-explorer .ci-workload-row.is-dimmed .topo-glyph-wrap { color: var(--ink-muted); }
+#benchmark-explorer .ci-within-title, #benchmark-explorer .cmp-case-name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+#benchmark-explorer .ci-within-row .list-row-name { display: grid; gap: 0.1rem; }
+
+/* Commit Microscope: A → B across every workload of the active measurement. */
+#benchmark-explorer .ci-microscope { margin: 1.75rem 0 0; padding: 1.25rem 0 0; border-top: 1px solid var(--hairline); }
+#benchmark-explorer .ci-micro-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+#benchmark-explorer .ci-micro-head h3 { margin: 0; color: var(--ink-strong); font-size: 1.15rem; }
+#benchmark-explorer .ci-micro-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-width: 0; font: 0.78rem var(--font-mono); }
+#benchmark-explorer .ci-pin-picker { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
+#benchmark-explorer .ci-pin-target { flex: 0 0 auto; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-right: 0; border-radius: var(--control-radius) 0 0 var(--control-radius); background: var(--surface); color: var(--ink-strong); font: 600 0.78rem var(--font-mono); }
+#benchmark-explorer .ci-pin-target[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer .ci-pin-select { min-width: 0; max-width: 13.5rem; height: 30px; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 0 var(--control-radius) var(--control-radius) 0; background: var(--surface); color: var(--ink-strong); font: 0.76rem var(--font-mono); text-overflow: ellipsis; }
+#benchmark-explorer .ci-pin-arrow { color: var(--ink-muted); }
+#benchmark-explorer .ci-pin-action { height: 30px; padding: 0 0.65rem; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font: 500 0.76rem var(--font-mono); white-space: nowrap; }
+#benchmark-explorer .ci-pin-action:hover:not(:disabled) { border-color: var(--accent); color: var(--link); }
+#benchmark-explorer .ci-pin-action:disabled { color: var(--ink-muted); cursor: not-allowed; }
+#benchmark-explorer .ci-micro-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0.6rem 0 0.4rem; color: var(--ink-muted); font-size: 0.8rem; }
+#benchmark-explorer .ci-micro-pin { display: inline-flex; align-items: center; gap: 0.4rem; }
+#benchmark-explorer .ci-micro-pin code { color: var(--ink-strong); font: 0.78rem var(--font-mono); }
+#benchmark-explorer .ci-pin-badge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--control-radius); background: var(--ink-strong); color: var(--canvas); font: 600 0.7rem var(--font-mono); }
+#benchmark-explorer .ci-micro-metric { margin-left: auto; }
+#benchmark-explorer .ci-micro-armed { color: var(--ink-strong); font-weight: 600; }
+#benchmark-explorer .ci-micro-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+#benchmark-explorer .ci-micro-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+#benchmark-explorer .ci-micro-table :is(th, td) { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: middle; }
+#benchmark-explorer .ci-micro-table thead th { color: var(--ink-muted); font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
+#benchmark-explorer .ci-micro-table .is-numeric { font-family: var(--font-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#benchmark-explorer .ci-micro-table tbody th { font-weight: 500; }
+#benchmark-explorer .ci-micro-name { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; color: var(--ink-strong); overflow-wrap: anywhere; }
+#benchmark-explorer .ci-micro-delta { font-weight: 600; }
+#benchmark-explorer .ci-micro-source { display: block; color: var(--ink-muted); font: 400 0.68rem var(--font-sans); }
+#benchmark-explorer .ci-repro { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; padding: 0.45rem 0.55rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface-soft); }
+#benchmark-explorer .ci-repro-label { flex: 0 0 auto; color: var(--ink-muted); font: 500 0.72rem var(--font-mono); text-transform: lowercase; }
+#benchmark-explorer .ci-repro-code { flex: 1 1 auto; min-width: 0; overflow-x: auto; color: var(--ink-strong); font: 0.75rem/1.5 var(--font-mono); white-space: nowrap; }
+#benchmark-explorer .ci-repro-copy { flex: 0 0 auto; }
+#benchmark-explorer .overview-pin { pointer-events: none; }
+#benchmark-explorer .overview-pin-line { stroke: var(--ink-strong); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+#benchmark-explorer .overview-pin-flag { fill: var(--ink-strong); }
+#benchmark-explorer .overview-svg .overview-pin-text { fill: var(--canvas); font: 600 10px var(--font-mono); }
+
+/* Tool Comparisons layout toggle and loop-order comparison matrix. */
+#benchmark-explorer .cmp-toolbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 1rem; }
+#benchmark-explorer .cmp-toolbar .cmp-study-desc { flex: 1 1 22rem; margin: 0; }
+#benchmark-explorer .cmp-view-toggle { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--surface); }
+#benchmark-explorer .cmp-view-button { height: 30px; padding: 0 0.8rem; border: 0; border-radius: 0; background: transparent; color: var(--ink-muted); font: 500 0.8rem var(--font-sans); white-space: nowrap; }
+#benchmark-explorer .cmp-view-toggle .cmp-view-button + .cmp-view-button { border-left: 1px solid var(--border); }
+#benchmark-explorer .cmp-view-button:hover { color: var(--ink-strong); }
+#benchmark-explorer .cmp-view-button[aria-pressed="true"] { background: var(--ink-strong); color: var(--canvas); }
+#benchmark-explorer .cmp-card-controls .topo-glyph-wrap { margin-right: -0.25rem; }
+#benchmark-explorer .cmp-loop-controls { margin: 0 0 0.75rem; }
+#benchmark-explorer .cmp-loop-caption, #benchmark-explorer .cmp-loop-scale { margin: 0 0 0.5rem; color: var(--ink-muted); font-size: 0.78rem; }
+#benchmark-explorer .cmp-loop-scale { margin: 0.5rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; }
+#benchmark-explorer .cmp-loop-wrap { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--hairline); background: var(--surface); }
+#benchmark-explorer .cmp-loop-matrix { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+#benchmark-explorer .cmp-loop-matrix :is(th, td) { padding: 0.35rem 0.45rem; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: middle; white-space: nowrap; }
+#benchmark-explorer .cmp-loop-matrix thead th { background: var(--surface-soft); color: var(--ink-muted); font-size: 0.72rem; font-weight: 500; }
+#benchmark-explorer .cmp-loop-matrix :is(th, td).is-group-start, #benchmark-explorer .cmp-loop-order { border-left: 1px solid var(--border); }
+#benchmark-explorer .cmp-loop-corner, #benchmark-explorer .cmp-loop-tool { position: sticky; left: 0; z-index: 1; min-width: 8rem; background: var(--surface); color: var(--ink-strong); font-weight: 600; }
+#benchmark-explorer thead .cmp-loop-corner { background: var(--surface-soft); vertical-align: bottom; }
+#benchmark-explorer .cmp-loop-order-inner, #benchmark-explorer .cmp-loop-case-inner { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ink-strong); }
+#benchmark-explorer .cmp-loop-order-inner { font-weight: 600; }
+#benchmark-explorer .cmp-loop-case-inner code { font: 0.7rem var(--font-mono); }
+#benchmark-explorer .cmp-loop-matrix td.is-empty { color: var(--ink-muted); text-align: center; }
+#benchmark-explorer .cmp-loop-cell { display: grid; gap: 3px; width: 100%; min-width: 5.5rem; padding: 0.3rem 0.35rem; border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink-strong); text-align: left; cursor: pointer; }
+#benchmark-explorer .cmp-loop-cell:hover { border-color: var(--hairline); background: var(--surface-soft); }
+/* Selected cells keep strong ink on the soft accent (the generic pressed-button rule would
+   leave canvas-coloured text on it); the fastest-value teal still overrides the value. */
+#benchmark-explorer .cmp-loop-cell[aria-pressed="true"] { border-color: var(--ink-strong); background: var(--accent-soft); color: var(--ink-strong); }
+#benchmark-explorer .cmp-loop-cell[aria-pressed="true"] .cmp-loop-value { color: var(--ink-strong); }
+#benchmark-explorer .cmp-loop-cell[aria-pressed="true"].is-fastest .cmp-loop-value { color: var(--delta-faster); }
+#benchmark-explorer .cmp-loop-bar { display: block; height: 6px; background: var(--surface-soft); }
+#benchmark-explorer .cmp-loop-fill { display: block; height: 100%; background: var(--ink-muted); }
+#benchmark-explorer .cmp-loop-cell.is-fastest .cmp-loop-fill { background: var(--delta-faster); }
+#benchmark-explorer .cmp-loop-value { font: 0.74rem var(--font-mono); }
+#benchmark-explorer .cmp-loop-cell.is-fastest .cmp-loop-value { color: var(--delta-faster); font-weight: 600; }
+#benchmark-explorer .cmp-loop-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.75rem; padding: 0.55rem 0.7rem; border: 1px solid var(--hairline); border-left: 2px solid var(--accent); background: var(--surface-soft); font-size: 0.8rem; }
+#benchmark-explorer .cmp-loop-detail-head { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink-strong); }
+#benchmark-explorer .cmp-loop-detail-head code { font: 600 0.8rem var(--font-mono); }
+#benchmark-explorer .cmp-loop-detail-order { color: var(--ink-muted); }
+#benchmark-explorer .cmp-loop-detail-items { display: flex; flex: 1 1 18rem; flex-wrap: wrap; gap: 0.35rem 1.1rem; min-width: 0; }
+#benchmark-explorer .cmp-loop-detail-item { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.4rem; color: var(--ink); }
+#benchmark-explorer .cmp-loop-detail-item code { color: var(--ink-strong); font: 0.78rem var(--font-mono); }
+#benchmark-explorer .cmp-loop-detail-item small { color: var(--ink-muted); font-size: 0.7rem; }
+#benchmark-explorer .cmp-loop-detail-item.is-selected strong { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+#benchmark-explorer .cmp-loop-detail-item.is-fastest code { color: var(--delta-faster); font-weight: 600; }
+#benchmark-explorer .cmp-loop-open { border: 1px solid var(--border); border-radius: var(--control-radius); }
+
+@media (max-width: 52rem) {
+  #benchmark-explorer .ci-micro-controls { width: 100%; }
+  #benchmark-explorer .ci-pin-picker { flex: 1 1 10rem; }
+  #benchmark-explorer .ci-pin-select { flex: 1 1 auto; max-width: none; }
+  #benchmark-explorer .ci-pin-arrow { display: none; }
+  #benchmark-explorer .ci-micro-metric { margin-left: 0; flex-basis: 100%; }
+  #benchmark-explorer .ci-micro-table :is(th, td) { padding: 0.4rem 0.35rem; }
+  #benchmark-explorer .ci-micro-table .topo-glyph-wrap { display: none; }
+  #benchmark-explorer .ci-repro { flex-wrap: wrap; }
+  #benchmark-explorer .ci-repro-code { flex-basis: 100%; order: 3; }
+  #benchmark-explorer .ci-repro-copy { margin-left: auto; }
+  #benchmark-explorer .cmp-loop-corner, #benchmark-explorer .cmp-loop-tool { min-width: 6rem; }
+}
+@media (pointer: coarse) {
+  #benchmark-explorer :is(.ci-pin-target, .ci-pin-select, .ci-pin-action, .cmp-view-button) { min-height: 44px; }
+  /* Touch targets never shrink inside the flexible picker row. */
+  #benchmark-explorer .ci-pin-target { flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; }
+  #benchmark-explorer .ci-pin-select { min-width: 0; }
 }

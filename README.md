@@ -228,7 +228,12 @@ Every measured source retains its own identity and qualification. Display number
 the original binary64 serialization through the Typst rendering boundary.
 
 CI history follows only each run's candidate discovery measurement. Baselines and
-independent confirmations stay in Compare and Evidence. PR previews open the
+independent confirmations stay in Compare and Evidence. Revision comparisons also
+carry an offline **chained paired index**: the product of retained same-runner
+candidate/baseline ratio medians across contiguous qualified runs, relative to
+the segment's first baseline commit. Segments restart, with a stated reason, when
+the commit chain, run sequence or measurement boundary breaks; within-commit
+comparisons are never chained (see `docs/ci.md`). PR previews open the
 same list in History and include published main history plus the capture's
 clearly marked proposed candidate. **Run summary** and **All runs for this PR**
 retain gate outcomes and earlier captures. Preview measurements do not enter
