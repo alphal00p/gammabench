@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlencode
 
+from .ci_history import chain_projection
 from .metadata import (capture_metadata, field_definitions, metadata_values, project_implementation,
                        registry, same_value, validate_metadata, validate_values)
 from .registry import checkout_path, repository_root, validate_registry
@@ -116,6 +117,17 @@ def _capture_values(snapshot, item, values, definitions):
     _derived(values, additions, definitions)
     validate_values(values, definitions)
     return values, implementation
+
+
+def _proposed_snapshots(root):
+    """A composed PR preview names its proposed captures; main has no such file."""
+    path = root / "web/preview.json"
+    if not path.is_file():
+        return set()
+    snapshots = json.loads(path.read_text()).get("snapshots", [])
+    if not isinstance(snapshots, list) or not all(isinstance(item, str) for item in snapshots):
+        raise SchemaError("Preview snapshots must be a list of snapshot identities")
+    return set(snapshots)
 
 
 def build_catalog(root: str | Path | None = None, *, include_workspaces: bool = False) -> dict:
@@ -270,5 +282,10 @@ def build_catalog(root: str | Path | None = None, *, include_workspaces: bool = 
     result = {"schema_version": 1, "vocabulary_version": registry()["vocabulary_version"],
               "fields": [{"id": name, **definition} for name, definition in definitions.items()], "cases": rows}
     if include_workspaces:
+        # Offline chained paired index: a separate projection keyed by series ID.
+        # Retained analyses, ratios and display spellings are left unchanged.
+        chains = chain_projection(workspaces, proposed_snapshots=_proposed_snapshots(root))
+        for workspace in workspaces:
+            workspace["display_values"]["chains"] = chains.get(workspace["id"], {})
         result["workspaces"] = workspaces
     return result

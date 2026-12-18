@@ -1,7 +1,70 @@
-/* Benchmark layout only; the pinned GammaLoop stylesheet owns all theme tokens. */
+/* Hard-Edged Swiss tokens (alphaloop.ch). They override the pinned GammaLoop theme,
+   which stays byte-identical to its provenance record; layout follows below. */
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-soft: #f7f7f9;
+  --ink: #444450;
+  --ink-strong: #1a1920;
+  --ink-muted: #62626e;
+  --link: #6d367e;
+  --accent: #6d367e;
+  --accent-soft: #f3edf7;
+  --border: #c9c8d0;
+  --hairline: #dcdce2;
+  --nav-hover: #f7f7f9;
+  --shadow: none;
+  --radius: 0px;
+  --control-radius: 2px;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-heading: "Inter", system-ui, sans-serif;
+  --font-serif: var(--font-heading);
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --heading-weight: 660;
+  --heading-tracking: -0.03em;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #141419;
+  --surface: #1e1e26;
+  --surface-soft: #24242d;
+  --ink: #d4d2dd;
+  --ink-strong: #f6f4f9;
+  --ink-muted: #afaebd;
+  --link: #dfafea;
+  --accent: #dfafea;
+  --accent-soft: #392c41;
+  --border: #4f4d5b;
+  --hairline: #393942;
+  --nav-hover: #24242d;
+  --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #141419;
+    --surface: #1e1e26;
+    --surface-soft: #24242d;
+    --ink: #d4d2dd;
+    --ink-strong: #f6f4f9;
+    --ink-muted: #afaebd;
+    --link: #dfafea;
+    --accent: #dfafea;
+    --accent-soft: #392c41;
+    --border: #4f4d5b;
+    --hairline: #393942;
+    --nav-hover: #24242d;
+    --shadow: none;
+  }
+}
+body { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+:where(h1, h2, h3, h4) { font-family: var(--font-heading); font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+
+/* Benchmark layout. */
 .bench-main { min-width: 0; }
 .bench-section { padding: clamp(1.25rem, 3vw, 2.5rem); border-bottom: 1px solid var(--border); }
-.bench-section h2 { color: var(--ink-strong); font-family: var(--font-serif); font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 500; }
+.bench-section h2 { color: var(--ink-strong); font-family: var(--font-heading); font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: var(--heading-weight); }
 .bench-study-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bench-study-grid .portal-project-card { min-height: 23rem; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
 .bench-study-grid .portal-project-card:nth-child(2n) { border-right: 0; }
@@ -10,7 +73,7 @@
 .notice { padding: 1.25rem; margin: 1.5rem 0; background: var(--surface-soft); border: 1px solid var(--hairline); }
 .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0; }
 .controls label { display: grid; gap: 0.35rem; min-width: 0; color: var(--ink-muted); font-family: var(--font-mono); font-size: 0.68rem; }
-.controls input, .controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); color: var(--ink-strong); font-family: var(--font-sans); font-size: 0.82rem; }
+.controls input, .controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font-family: var(--font-sans); font-size: 0.82rem; }
 .tablewrap { overflow: auto; border: 1px solid var(--hairline); background: var(--surface); }
 .tablewrap table { display: table; width: 100%; border-collapse: collapse; font-size: 0.75rem; }
 .tablewrap th, .tablewrap td { text-align: left; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--hairline); vertical-align: top; }
@@ -39,7 +102,7 @@
 }
 .matrix-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
 .matrix-controls label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 0.35rem; color: var(--ink-muted); font-size: 0.8rem; }
-.matrix-controls input, .matrix-controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); color: var(--ink-strong); font: inherit; }
+.matrix-controls input, .matrix-controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font: inherit; }
 .matrix-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.2rem; color: var(--ink-muted); font-size: 0.75rem; margin: 1rem 0; }
 .matrix-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .matrix-legend-slower::before, .matrix-legend-reference::before, .matrix-legend-faster::before, .matrix-legend-neutral::before { content: ""; display: inline-block; width: 1.2rem; height: 1rem; background: hsl(var(--matrix-hue) var(--matrix-saturation) var(--matrix-lightness)); }
@@ -47,7 +110,7 @@
 .matrix-legend-reference { --matrix-hue: 60; }
 .matrix-legend-faster { --matrix-hue: 120; }
 .matrix-legend-neutral::before { background: var(--surface-soft); }
-.matrix-heading { color: var(--ink-strong); font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500; margin: 1.4rem 0 0.5rem; }
+.matrix-heading { color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.5rem; font-weight: var(--heading-weight); margin: 1.4rem 0 0.5rem; }
 .matrix-scope, #matrix-summary { color: var(--ink-muted); font-size: 0.8rem; margin: 0.7rem 0; }
 .matrix-tablewrap { max-width: 100%; overflow: auto; margin: 1.25rem 0; border: 1px solid var(--hairline); }
 .matrix-table { display: table; width: 100%; border-collapse: collapse; }
@@ -85,40 +148,184 @@
 .bench-section .matrix-contract { padding: 0; border: 0; margin: 0.75rem 0; background: transparent; font-size: 0.8rem; }
 .matrix-contract summary { width: fit-content; }
 
-/* One quiet monospace typeface across the benchmark site. */
-:root { --font-sans: var(--font-mono); --font-serif: var(--font-mono); }
-body { font-size: 0.85rem; line-height: 1.6; }
-.portal-brand-logo, .portal-footer-mark { display: none; }
-.portal-brand-copy strong { font-size: 1rem; font-weight: 500; letter-spacing: 0; }
-.portal-brand-copy small { font-size: 0.68rem; }
-.portal-body { --portal-header-height: 3.5rem; }
-.portal-header { backdrop-filter: none; background: var(--canvas); }
-.portal-nav a, .portal-source-link { font-size: 0.72rem; }
-.portal-page-hero, .portal-page-hero-compact { padding: 1.5rem 2rem; background: var(--canvas); }
-.portal-page-hero h1, .portal-page-hero-compact h1 { max-width: none; font-size: 1.4rem; line-height: 1.4; letter-spacing: 0; margin: 0.7rem 0; font-weight: 500; }
-.portal-page-hero > p:not(.portal-kicker) { font-size: 0.85rem; }
-.bench-section { padding: 1.5rem 2rem; }
-.bench-section h2 { font-size: 1.1rem; font-weight: 500; }
-.matrix-heading { font-size: 1rem; font-weight: 500; }
+/* Typography follows the pinned theme tokens: Newsreader headings, Inter prose,
+   IBM Plex Mono for identifiers and tabular numbers. */
+body { font-size: 0.9375rem; line-height: 1.6; }
+.bench-body :is(code, kbd, samp) { font-family: var(--font-mono); font-size: 0.92em; }
+.portal-page-hero, .portal-page-hero-compact { padding: 1.75rem 2rem 1.5rem; background: var(--canvas); }
+.portal-page-hero h1, .portal-page-hero-compact h1 { max-width: none; margin: 0.6rem 0; color: var(--ink-strong); font-family: var(--font-heading); font-size: clamp(1.6rem, 3vw, 2.15rem); font-weight: var(--heading-weight); line-height: 1.15; letter-spacing: var(--heading-tracking); }
+.portal-page-hero > p:not(.portal-kicker) { color: var(--ink-muted); font-size: 0.95rem; }
+.bench-section { padding: 1.75rem 2rem; }
+.bench-section h2 { font-family: var(--font-heading); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: var(--heading-weight); line-height: 1.2; letter-spacing: var(--heading-tracking); }
+.bench-section h3, .workspace-panel h3, .history-series > h3 { color: var(--ink-strong); font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; }
+.matrix-heading { font-family: var(--font-heading); font-size: 1.25rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+.workspace-heading h1 { color: var(--ink-strong); font-family: var(--font-heading); font-size: clamp(1.45rem, 2.6vw, 1.9rem); font-weight: var(--heading-weight); line-height: 1.2; letter-spacing: var(--heading-tracking); }
 .matrix-value { font-size: 0.95rem; }
-.portal-footer { min-height: auto; padding: 1.5rem 2rem; }
-.portal-footer strong { font-size: 0.9rem; }
+:is(.matrix-value, .matrix-multiplier, .matrix-relative, .history-latest-value, .history-paired-value, .matrix-capture-date, .history-capture-date) { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tablewrap td, .history-table td, .matrix-table td { font-variant-numeric: tabular-nums; }
 .bench-study-grid .portal-project-card { min-height: auto; padding: 1.25rem; }
-.bench-study-grid .portal-project-card h3 { font-size: 1rem; font-weight: 500; letter-spacing: 0; margin: 0.8rem 0; }
+.bench-study-grid .portal-project-card h3 { margin: 0.8rem 0; font-family: var(--font-heading); font-size: 1.35rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
 .bench-study-grid .portal-project-card:hover { box-shadow: none; transform: none; }
-.matrix-controls label, .matrix-controls input, .matrix-controls select { font-size: 0.8rem; }
+.matrix-controls label, .matrix-controls input, .matrix-controls select { font-size: 0.85rem; }
+
+/* Header geometry matches the αLoop site header: one 56px sticky bar on a single
+   hairline. Hard-Edged Swiss: no page rails, separators, T-junctions or cross marks. */
+.portal-body { --portal-header-height: 56px; }
+.portal-header {
+  --nav-accent: var(--ink-strong);
+  --nav-rule: var(--hairline);
+  position: sticky;
+  inset: 0 0 auto;
+  z-index: 60;
+  box-sizing: border-box;
+  display: grid;
+  /* Intrinsic brand and action columns; the nav takes the remaining track and can never
+     paint under the actions. The desktop nav collapses before it would overflow. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  grid-template-rows: 56px;
+  width: 100%;
+  height: 56px;
+  margin-inline: auto;
+  padding-inline: max(32px, calc((100% - 82rem) / 2 + 32px));
+  border: 0;
+  border-bottom: 1px solid var(--nav-rule);
+  background: var(--canvas);
+  backdrop-filter: none;
+}
+.portal-header .portal-brand { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 0.6rem; min-width: 0; padding: 0; border: 0; color: var(--ink-strong); text-decoration: none; }
+.portal-header .portal-brand-logo { width: 2.25rem; height: 2.25rem; }
+.portal-header .portal-brand-copy { display: grid; min-width: 0; line-height: 1.15; }
+.portal-header .portal-brand-copy strong { overflow: hidden; color: var(--ink-strong); font-family: var(--font-heading); font-size: 1.3rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); text-overflow: ellipsis; white-space: nowrap; }
+.portal-header .portal-nav {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-self: center;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 0;
+  background: none;
+}
+.portal-header .portal-nav a {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 0;
+  color: var(--ink-strong);
+  font: 400 13px/1.4 var(--font-sans);
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.portal-header :is(.portal-nav, .portal-nav a)::before, .portal-header :is(.portal-nav, .portal-nav a)::after { content: none; display: none; }
+.portal-header .portal-nav a { color: var(--ink-muted); }
+.portal-header .portal-nav a:is([aria-current="page"], [aria-current="location"]) {
+  color: var(--ink-strong);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.portal-header .portal-nav a:hover, .portal-header .portal-nav a:focus-visible { color: var(--ink-strong); box-shadow: inset 0 -2px 0 var(--hairline); }
+.portal-header .portal-nav a:is([aria-current="page"], [aria-current="location"]):is(:hover, :focus-visible) { box-shadow: inset 0 -2px 0 var(--accent); }
+/* Neutralize every structural rail inherited from the pinned theme. */
+.portal-header, .portal-header :is(.portal-brand, .portal-nav, .portal-nav a, .portal-header-actions, .portal-theme-button, .portal-source-link) { border-left: 0; border-right: 0; }
+.portal-main, .portal-footer, .bench-main { border-left: 0; border-right: 0; }
+.portal-header .portal-header-actions { grid-column: 3; grid-row: 1; display: flex; justify-self: end; align-items: center; gap: 0; min-width: 0; padding-inline: 0; border: 0; }
+.portal-header .portal-header-actions > :is(a, button), .portal-mobile-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-strong);
+  font: 400 13px/1 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.portal-header .portal-header-actions > .portal-theme-button { width: 44px; padding: 0; font-size: 18px; }
+@media (hover: hover) {
+  .portal-header .portal-header-actions > :is(a, button):hover, .portal-mobile-menu > summary:hover { background: var(--accent-soft); }
+}
+.portal-header :is(.portal-brand, .portal-nav a, .portal-header-actions > a, .portal-header-actions > button, .portal-mobile-menu > summary, .portal-mobile-nav a):focus-visible { border-radius: 0; outline: 2px solid var(--link); outline-offset: -3px; }
+
+/* No-script mobile navigation: a native disclosure keeps the bar on one line. */
+.portal-mobile-menu { display: none; }
+.portal-mobile-menu > summary { width: 44px; padding: 0; font-size: 22px; list-style: none; }
+.portal-mobile-menu > summary::-webkit-details-marker { display: none; }
+.portal-mobile-menu[open] > summary { font-size: 0; background: var(--accent-soft); }
+.portal-mobile-menu[open] > summary::before { content: "×"; font-size: 28px; line-height: 1; }
+.portal-mobile-nav {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 56px);
+  overflow-y: auto;
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--nav-rule);
+  background: var(--canvas);
+  box-shadow: 0 0.6rem 1.2rem color-mix(in srgb, var(--ink-strong) 12%, transparent);
+}
+.portal-mobile-nav a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; color: var(--ink-strong); font: 400 0.95rem/1.3 var(--font-sans); text-decoration: none; }
+.portal-mobile-nav a[aria-current="page"] { color: var(--ink-strong); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.portal-mobile-nav .portal-mobile-external { margin-top: 0; color: var(--ink-muted); font-size: 0.88rem; }
+.portal-mobile-nav a:not(.portal-mobile-external) + .portal-mobile-external { margin-top: 0.35rem; border-top: 1px solid var(--hairline); }
+@media (hover: hover) { .portal-mobile-nav a:hover { background: var(--accent-soft); } }
+
+/* Footer keeps the theme grid at a calmer scale. */
+.portal-main { border-inline: 0; }
+.portal-footer { box-sizing: border-box; max-width: 82rem; margin-inline: auto; min-height: auto; padding: 1.75rem 32px; border: 0; border-top: 1px solid var(--hairline); }
+.portal-footer-mark { width: 2.25rem; height: 2.25rem; }
+.portal-footer strong { font-family: var(--font-heading); font-size: 1.2rem; font-weight: var(--heading-weight); letter-spacing: var(--heading-tracking); }
+.portal-footer nav a { width: fit-content; font-family: var(--font-sans); font-size: 0.85rem; letter-spacing: 0; text-transform: none; }
+.portal-footer p { font-size: 0.85rem; }
+
+/* Tighter link padding before the collapse keeps every destination fully visible. */
+@media (max-width: 72rem) {
+  .portal-header .portal-nav a { padding-inline: 10px; }
+  .portal-header .portal-header-actions > :is(a, button):not(.portal-theme-button) { padding-inline: 8px; }
+}
+/* Brand + four destinations + three external links + theme need ~54rem; collapse the
+   desktop nav into the menu at 60rem (960px) so no header control ever overlaps. */
+@media (max-width: 60rem) {
+  .portal-header .portal-nav { display: none; }
+  .portal-header .portal-header-actions { grid-column: 3; }
+  .portal-header .portal-header-actions > :is(.portal-external-link, .portal-source-link) { display: none; }
+  .portal-mobile-menu { display: block; }
+}
 @media (max-width: 52rem) {
-  .portal-body { --portal-header-height: 6rem; }
-  .portal-header { height: var(--portal-header-height); grid-template-columns: 1fr auto; grid-template-rows: 3.5rem 2.5rem; }
-  .portal-nav { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  .portal-header-actions { grid-column: 2; grid-row: 1; }
-  .portal-brand { grid-column: 1; grid-row: 1; }
+  .portal-header { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 56px; height: 56px; padding-inline: 16px; }
+  .portal-header .portal-brand { padding-inline: 0; border: 0; }
+  .portal-header .portal-brand-logo { width: 2rem; height: 2rem; }
+  .portal-header .portal-header-actions { grid-column: 2; grid-row: 1; padding-inline: 0; }
+  .portal-footer { padding: 1.5rem 1rem; }
 }
 @media (max-width: 38rem) {
-  .portal-page-hero, .portal-page-hero-compact, .bench-section, .portal-footer { padding: 1.25rem 1rem; }
-  .portal-page-hero h1, .portal-page-hero-compact h1 { font-size: 1.2rem; }
+  .portal-page-hero, .portal-page-hero-compact, .bench-section { padding: 1.25rem 1rem; }
+  .portal-page-hero h1, .portal-page-hero-compact h1 { font-size: 1.5rem; }
   .matrix-controls { grid-template-columns: 1fr; }
 }
+@media print { .portal-mobile-menu { display: none !important; } }
 
 /* Benchmark workspace: navigation stays small while each benchmark owns its page. */
 [hidden] { display: none !important; }
@@ -150,7 +357,7 @@ body { font-size: 0.85rem; line-height: 1.6; }
 .workspace .matrix-cell-details, .workspace .matrix-contract { background: transparent; padding: 0; border: 0; margin: 0.7rem 0 0; }
 .history-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.25rem; }
 .history-controls label { display: grid; gap: 0.35rem; min-width: 0; color: var(--ink-muted); font-size: 0.8rem; }
-.history-controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface); color: var(--ink-strong); font: inherit; }
+.history-controls select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--hairline); border-radius: var(--control-radius); background: var(--surface); color: var(--ink-strong); font: inherit; }
 .history-reading-guide, .history-scope, .history-sparse, #history-summary, #history-empty { color: var(--ink-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
 .history-scope { max-width: 75rem; }
 .history-chart { width: 100%; min-width: 0; color: var(--ink-muted); }
@@ -191,7 +398,6 @@ body { font-size: 0.85rem; line-height: 1.6; }
 .workspace a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 
 /* Tool, implementation and source version are separate captured identities. */
-.portal-header { width: min(92rem, 100%); margin-inline: auto; border-inline: 1px solid var(--border); }
 .matrix-table thead th { min-width: 11rem; }
 .matrix-table thead tr:not(:first-child) th:first-child { min-width: 11rem; }
 .matrix-table .matrix-tool-heading th, .matrix-table .matrix-way-heading th { padding-block: 0.55rem; }
@@ -218,7 +424,6 @@ body { font-size: 0.85rem; line-height: 1.6; }
 @media (max-width: 38rem) {
   .matrix-hide-column { min-width: 2.75rem; min-height: 2.75rem; }
   #matrix-column-options { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .portal-header { border-inline: 0; }
 }
 
 :root { --history-series-0: var(--link); --history-series-1: #067977; --history-series-2: #a34d16; --history-series-3: #b12a75; --history-series-4: #24714a; --history-series-5: #6e647d; }

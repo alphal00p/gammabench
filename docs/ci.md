@@ -137,6 +137,47 @@ solid lines, failed or missing captures retain their evidence, and CI host-only
 changes have dotted **Runner changed** connectors. Retained paired baseline ratios
 assess software changes; independent history points do not establish a speedup.
 
+### Chained paired index
+
+Each discovery run retains a same-runner paired ratio, candidate / baseline,
+between its measured baseline and candidate commits. The catalog projection
+(`gammabench.ci_history`, attached as `display_values.chains` keyed by series
+ID) multiplies those stored ratio medians across contiguous runs of one
+workload. The result is an index relative to the segment's anchor, its first
+measured baseline commit. Samples are never pooled, no statistic is
+re-estimated, and analyses, original ratios and sealed reports are unchanged.
+Products retain their binary64 decimal spelling.
+
+Each record carries `comparisonKind`: `revision` (distinct baseline and
+candidate commits), `within-commit` (the same commit, for example two
+implementation modes; never chained) or `unavailable`. A revision step chains
+only when the candidate is complete and passed, has a verified `ci-gate` source
+identity and an unambiguous run ID/attempt, and exactly one comparable
+same-snapshot pairing with a complete, passed baseline and a finite positive
+ratio median. Runs are grouped per benchmark, case, metric, unit, scope,
+direction, contract, tool, implementation, capture mode and repository, and
+ordered by capture time, run ID, attempt and snapshot.
+
+A new segment starts, with its ratio as the index and a `chainBreak` reason, when:
+
+- the preceding run of this series is unavailable or unqualified, or the
+  workload ran without this series (**Previous run unavailable or unqualified**);
+- another repository CI run, in any registered workload, occurred between the two
+  steps without this workload (**Intervening CI run missing this workload**);
+- the same run or candidate commit repeats, or run IDs go backwards
+  (**Non-contiguous or repeated run**);
+- the measurement boundary changes: workload, corpus, config, contract
+  definition/scope, measurement environment or fixed tools (for example
+  **Config changed** or **Workload and corpus changed**);
+- the step's baseline is not the previous candidate (**Commit chain gap**).
+
+Runner hardware, image and host conditions cancel inside each same-runner pair
+and do not split a segment; neither do the measured commit's own build inputs
+(Cargo/flake locks and profiles) nor adapter, controller or policy digests,
+which are shared by both sides of every pair. Raw-time History still separates
+those contexts. Proposed PR candidates never join or alter main segments: they
+keep their comparison kind and measured anchor, without a chained index.
+
 PR links open this same list in History and include the published main history.
 Hollow diamonds marked **Proposed PR #N** distinguish the PR candidate. A dashed
 connector leads to the actual measured base only when it exists in the same

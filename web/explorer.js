@@ -363,17 +363,57 @@ if (typeof document !== 'undefined') {
         pendingSuggestion = null; state.errors = []; render(); remember();
       });
     }
+    // Scope buttons own the list tag. All clears it; Clear all keeps it.
+    const scopes = document.getElementById('explorer-scopes');
+    const scopeButtons = () => scopes ? [...scopes.querySelectorAll('[data-scope-tag]')] : [];
+    function renderScopes(matching) {
+      if (!scopes) return;
+      scopes.hidden = !list?.setTag;
+      const tag = list?.tag ? list.tag() : '', declared = new Set(scopeButtons().map(button => button.dataset.scopeTag));
+      const active = declared.has(tag) ? tag : '';
+      const hasTag = (row, t) => !t || [...(row.item.tags || []),
+        ...(Array.isArray(row.item.metadata?.topic) ? row.item.metadata.topic : []),
+        ...row.contexts.flatMap(c => Array.isArray(c?.metadata?.topic) ? c.metadata.topic : [])].includes(t);
+      for (const button of scopeButtons()) {
+        const t = button.dataset.scopeTag || '';
+        button.setAttribute('aria-pressed', String(t === active));
+        const badge = button.querySelector('[data-scope-count]');
+        if (badge && matching) badge.textContent = String(matching.filter(r => r.item.case_id !== null && hasTag(r, t)).length);
+      }
+    }
+    scopes?.addEventListener('click', event => {
+      const button = event.target.closest('[data-scope-tag]');
+      if (!button || !list?.setTag) return;
+      list.setTag(button.dataset.scopeTag || ''); selected = editing = pendingSuggestion = null; closeSuggestions(); render();
+    });
+    // Explorer filters belong to the Explorer page. CI Trends and Comparisons never apply them:
+    // they are set aside (and dropped from the destination URL), then restored on return.
+    const emptyQuery = () => ({query: '', filters: [], group: 'none', errors: []});
+    const hasQuery = value => Boolean(value.query || value.filters.length || value.group !== 'none' || value.errors.length);
+    let stashedQuery = null;
+    function isolateQuery() {
+      const page = list?.page ? list.page() : 'explorer';
+      if (page !== 'explorer') {
+        if (hasQuery(state)) { stashedQuery = state; state = emptyQuery(); selected = editing = pendingSuggestion = null; openEditor(false); remember(true); }
+      } else if (stashedQuery) {
+        if (!hasQuery(state)) { state = stashedQuery; remember(true); }
+        stashedQuery = null;
+      }
+    }
     function render() {
+      isolateQuery();
       byId('keywords').value = state.query; byId('group').value = state.group;
+      const matching = E.matching(catalog, state), rows = list ? list.scope(matching) : matching;
+      renderScopes(matching);
+      byId('clear').hidden = !(state.query || state.filters.length || state.group !== 'none' || state.errors.length || list?.hasChips?.());
       notice.hidden = !state.errors.length; notice.textContent = state.errors.join(' ');
       byId('add').disabled = fields.length === 0 || state.errors.length > 0; byId('group').disabled = state.errors.length > 0;
       byId('chips').innerHTML = state.filters.map((filter, index) => `<span class="explorer-chip"><button type="button" data-edit-filter="${index}" aria-label="Edit filter: ${escape(filterLabel(filter))}">${escape(filterLabel(filter))}</button><button type="button" class="explorer-chip-remove" data-remove-filter="${index}" aria-label="Remove filter: ${escape(filterLabel(filter))}">×</button></span>`).join('');
       for (const button of byId('chips').querySelectorAll('[data-remove-filter]')) button.addEventListener('click', () => { state.filters.splice(Number(button.dataset.removeFilter), 1); pendingSuggestion = null; editing = null; renderEditor(); render(); remember(); });
       for (const button of byId('chips').querySelectorAll('[data-edit-filter]')) button.addEventListener('click', () => { pendingSuggestion = null; closeSuggestions(); editing = Number(button.dataset.editFilter); const filter = state.filters[editing]; editor = {field: filter.field, op: filter.op, value: filter.value}; openEditor(true); renderEditor(); });
-      const matching = E.matching(catalog, state), rows = list ? list.scope(matching) : matching;
-      const cases = rows.filter(row => row.item.case_id !== null).length, planned = rows.length - cases;
-      const count = rows.reduce((sum, row) => sum + row.contexts.filter(Boolean).length, 0);
-      byId('count').textContent = `${cases} matching case${cases === 1 ? '' : 's'}${planned ? ` · ${planned} planned benchmark${planned === 1 ? '' : 's'}` : ''} · ${count} retained configuration${count === 1 ? '' : 's'}`;
+      const cases = rows.filter(row => row.item.case_id !== null).length;
+      const filtered = Boolean(state.query || state.filters.length || state.errors.length);
+      byId('count').textContent = filtered ? `${cases} match${cases === 1 ? '' : 'es'}` : '';
       const results = byId('results');
       if (list) {
         list.render(rows, state.group === 'none' ? null : E.grouped(rows, fieldMap.get(state.group))
@@ -396,7 +436,7 @@ if (typeof document !== 'undefined') {
     keywords.addEventListener('input', event => { pendingSuggestion = null; feedback.hidden = true; state.query = event.target.value; render(); remember(true); refreshSuggestions(); });
     byId('add').addEventListener('click', () => { pendingSuggestion = null; closeSuggestions(); editing = null; defaultEditor(fields[0]); openEditor(builder.hidden); renderEditor(); });
     byId('cancel').addEventListener('click', () => { const fromSuggestion = pendingSuggestion !== null; pendingSuggestion = null; editing = null; openEditor(false); if (fromSuggestion) { keywords.focus(); closeSuggestions(); } });
-    byId('clear').addEventListener('click', () => { state = {query: '', filters: [], group: 'none', errors: []}; list?.clearScope(); selected = editing = pendingSuggestion = null; closeSuggestions(); feedback.hidden = true; openEditor(false); render(); remember(); });
+    byId('clear').addEventListener('click', () => { state = {query: '', filters: [], group: 'none', errors: []}; list?.clearScope(); selected = editing = pendingSuggestion = null; closeSuggestions(); feedback.hidden = true; openEditor(false); render(); remember(); keywords.focus(); closeSuggestions(); });
     fieldSelect.addEventListener('change', () => { pendingSuggestion = null; defaultEditor(fieldMap.get(fieldSelect.value)); renderEditor(); });
     opSelect.addEventListener('change', () => { const field = fieldMap.get(editor.field), value = byId('value')?.value; if (value !== undefined) editor.value = field.type === 'quantity' ? {value, unit: byId('unit').value} : value; editor.op = opSelect.value; renderEditor(); });
     builder.addEventListener('submit', event => {
