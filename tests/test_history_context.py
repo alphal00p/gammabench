@@ -7,6 +7,8 @@ from gammabench.report import analyze
 from gammabench.snapshot import load
 import test_report as report_fixtures
 
+RUNNER_PYTHON = "/nix/store/runner-python/bin/python3"
+
 
 def receipt(revision):
     source = {"kind": "git", "url": "https://github.com/alphal00p/gammaloop.git",
@@ -397,16 +399,29 @@ class NixHistoryTests(unittest.TestCase):
                     record["command_files_sha256"]["/tmp/package/validate.py"] = "7" * 64
             for record in records(snapshot, "candidate.generate", "validation"):
                 del record["command_files_sha256"][record["command"][0]]
-        def validator_named(snapshot, suite):
-            # The built driver is named only as an argument of the validator.
+        def runner_validator(snapshot, suite, argument):
+            # The runner's `{python}` validator, with its own valid digest,
+            # names the built driver only as a secondary argument.
             for task in suite["tasks"]:
-                task["validation_command"] = (task["argv"] + ["--reference", task["argv"][0]])
+                task["validation_command"] = ["{python}", "{suite_dir}/validate.py", *argument(task["argv"][0])]
             for record in snapshot["records"]:
                 if record["phase"] == "validation":
-                    record["command"] += ["--reference", record["command"][0]]
+                    driver = record["command"][0]
+                    record["command"] = [RUNNER_PYTHON, "/tmp/package/validate.py", *argument(driver)]
+                    record["command_files_sha256"] = {RUNNER_PYTHON: "5" * 64, "/tmp/package/validate.py": "7" * 64,
+                                                      driver: record["command_files_sha256"][driver]}
             for record in records(snapshot, "candidate.generate", "validation"):
-                # The program digest is retained under another spelling only.
-                record["command_files_sha256"] = {"/tmp/package/validate.py": "7" * 64}
+                del record["command_files_sha256"][record["command"][-1].rsplit("=", 1)[-1]]
+        def validator_named(snapshot, suite):
+            runner_validator(snapshot, suite, lambda driver: ["--binary", driver])
+        def validator_embedded(snapshot, suite):
+            # `--reference={tool:...}` names the built driver inside one argument.
+            runner_validator(snapshot, suite, lambda driver: ["--reference=" + driver])
+        def validator_embedded_path(snapshot, suite):
+            # The suite declares the built driver's expanded path after `=`.
+            runner_validator(snapshot, suite, lambda driver: ["--reference=" + driver])
+            for task in suite["tasks"]:
+                task["validation_command"][-1] = "--reference=" + snapshot["tools"][task["tool_ids"][0]]["tool_path"]
         def validation_map(snapshot, suite):
             for record in records(snapshot, "parent.generate", "validation"):
                 del record["command_files_sha256"]
@@ -427,6 +442,10 @@ class NixHistoryTests(unittest.TestCase):
                  "The validation command lacks the content hash of a Nix-built executable it names."),
                 (validator_named, "candidate",
                  "The validation command lacks the content hash of a Nix-built executable it names."),
+                (validator_embedded, "candidate",
+                 "The validation command lacks the content hash of a Nix-built executable it names."),
+                (validator_embedded_path, "candidate",
+                 "The validation command lacks the content hash of a Nix-built executable it names."),
                 (validation_map, "baseline", "A validation command lacks its executed command or file content evidence."),
                 (validation_invalid, "candidate",
                  "A validation command lacks its executed command or file content evidence."),
@@ -441,6 +460,11 @@ class NixHistoryTests(unittest.TestCase):
                 self.assertTrue(any("fail verification against their Nix receipts" in reason
                                     and side + ": " in reason and message in reason.split(side + ": ", 1)[1]
                                     for reason in pair["reasons"]), pair["reasons"])
+                if mutate in (validator_named, validator_embedded, validator_embedded_path):
+                    # Only the secondary executable fails: the program is verified.
+                    self.assertFalse(any("actual executable content hash" in reason
+                                         or "program is not an executable" in reason
+                                         for reason in pair["reasons"]), pair["reasons"])
         # Identical validator evidence that retains every built digest pairs.
         def complete(snapshot, suite):
             for task in suite["tasks"]:
@@ -477,6 +501,117 @@ class NixHistoryTests(unittest.TestCase):
         history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
         self.assertIn("A task executable binding does not match its Nix receipt executable.",
                       history["evidence"]["executable_verification"])
+
+    def test_samples_missing_other_metadata_still_verify_their_executables(self):
+        def completion(change):
+            analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
+            return next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        def measured(snapshot, suite):
+            # One candidate repeat lacks its CPU affinity and ran different
+            # bytes, while the other repeats establish an unchanged harness.
+            record = next(record for record in snapshot["records"]
+                          if record["task"] == "candidate.generate" and record["phase"] == "measure")
+            del record["cpu"]
+            record["command_files_sha256"][record["command"][0]] = "9" * 64
+        def validated(snapshot, suite):
+            record = next(record for record in snapshot["records"]
+                          if record["task"] == "parent.generate" and record["phase"] == "validation")
+            record["environment"] = None
+            record["command_files_sha256"][record["command"][0]] = "9" * 64
+        for mutate, side, message in (
+                (measured, "candidate", "Measured command content differs from its Nix executable receipt."),
+                (validated, "baseline", "Validation command content differs from its Nix executable receipt.")):
+            with self.subTest(change=mutate.__name__):
+                pair = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                    and side + ": " in reason and message in reason.split(side + ": ", 1)[1]
+                                    for reason in pair["reasons"]), pair["reasons"])
+
+    def test_explicit_null_executable_declarations_fail_closed(self):
+        def repinned(snapshot, suite):
+            # Both variants run one replacement binary and declare their
+            # executables as an explicit null rather than omitting them.
+            replacement = {"path": "/nix/store/replacement-driver/bin/driver", "sha256": "6" * 64}
+            for variant in snapshot["provenance"]["nix_build"]["build"]["variants"].values():
+                variant["receipt"]["build"]["executables"] = None
+            for name in list(snapshot["tools"]):
+                original = snapshot["tools"][name]["tool_path"]
+                snapshot["tools"][name].update(replacement, tool_path=replacement["path"])
+                suite["tools"][name].update(replacement)
+                for record in snapshot["records"]:
+                    if record["command"][0] == original:
+                        record["command"][0] = replacement["path"]
+                        record["command_files_sha256"] = {replacement["path"]: replacement["sha256"]}
+        analysis = analyze(self.capture(paired=True, change=repinned), baseline="parent")
+        pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        self.assertEqual(pair["status"], "suppressed")
+        self.assertEqual(pair["pairs"], [])
+        for side in ("baseline", "candidate"):
+            self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                and side + ": The Nix receipt's executable declaration is malformed." in reason
+                                for reason in pair["reasons"]), pair["reasons"])
+        history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+        self.assertIn("The Nix receipt's executable declaration is malformed.",
+                      history["evidence"]["executable_verification"])
+
+    def test_runner_python_validators_keep_verified_revision_pairs_comparable(self):
+        # Modeled on nix/generation-suite.py: the runner's `{python}` runs a
+        # suite validator naming the receipt-declared driver as `{tool:...}`.
+        def completion(change=None):
+            def generation(snapshot, suite):
+                for task in suite["tasks"]:
+                    task["validation_command"] = ["{python}", "{suite_dir}/validate.py", "--contract", "count",
+                                                  "--binary", task["argv"][0], "--engine", "native"]
+                for record in snapshot["records"]:
+                    if record["phase"] == "validation":
+                        driver = record["command"][0]
+                        script = "/tmp/assembled/variants/" + record["task"].split(".")[0] + "/validate.py"
+                        record["command"] = [RUNNER_PYTHON, script, "--contract", "count",
+                                             "--binary", driver, "--engine", "native"]
+                        record["command_files_sha256"] = {RUNNER_PYTHON: "5" * 64, script: "7" * 64,
+                                                          driver: record["command_files_sha256"][driver]}
+                if change:
+                    change(snapshot, suite)
+            analysis = analyze(self.capture(paired=True, change=generation), baseline="parent")
+            pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+            history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+            return pair, history
+        def validation(snapshot, task):
+            return [record for record in snapshot["records"] if record["task"] == task and record["phase"] == "validation"]
+        pair, history = completion()
+        self.assertEqual(pair["status"], "comparable", pair["reasons"])
+        self.assertEqual(history["evidence"]["executable_verification"], [])
+        # The interpreter's content is compared as part of the fixed harness.
+        self.assertEqual(history["context"]["validation"][0]["command_files"],
+                         {RUNNER_PYTHON: "5" * 64, "{suite_dir}/validate.py": "7" * 64})
+        def interpreter(snapshot, suite):
+            for record in validation(snapshot, "candidate.generate"):
+                record["command_files_sha256"][RUNNER_PYTHON] = "4" * 64
+        def unhashed(snapshot, suite):
+            for record in validation(snapshot, "candidate.generate"):
+                del record["command_files_sha256"][RUNNER_PYTHON]
+        def driver(snapshot, suite):
+            for record in validation(snapshot, "candidate.generate"):
+                record["command_files_sha256"][record["command"][5]] = "9" * 64
+        def unhashed_driver(snapshot, suite):
+            for record in validation(snapshot, "candidate.generate"):
+                del record["command_files_sha256"][record["command"][5]]
+        pair, _ = completion(interpreter)
+        self.assertEqual(pair["status"], "suppressed")
+        self.assertTrue(any("Fixed harness" in reason and "validation" in reason for reason in pair["reasons"]),
+                        pair["reasons"])
+        for mutate, message in (
+                (unhashed, "The validation command lacks its actual executable content hash."),
+                (driver, "Validation command content differs from its Nix executable receipt."),
+                (unhashed_driver, "The validation command lacks the content hash of a Nix-built executable it names.")):
+            with self.subTest(change=mutate.__name__):
+                pair, _ = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                    and "candidate: " in reason and message in reason
+                                    for reason in pair["reasons"]), pair["reasons"])
 
     def test_tools_undeclared_by_a_receipt_without_executables_stay_in_the_fixed_harness(self):
         def undeclared(snapshot, suite):
