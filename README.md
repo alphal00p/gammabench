@@ -96,7 +96,9 @@ See [the complete workflow](docs/nix.md).
 ## Pin and acquire tools
 
 `tools.lock.json` records the tool revisions used by the preserved generation
-studies. Resolve only the tools needed by a suite:
+studies. The numerator-grouping benchmark pins its base and candidate GammaLoop
+revisions separately in `suites/generation/grouping.tools.lock.json`. Resolve
+only the tools needed by a suite:
 
 ```sh
 mkdir -p .gammabench
