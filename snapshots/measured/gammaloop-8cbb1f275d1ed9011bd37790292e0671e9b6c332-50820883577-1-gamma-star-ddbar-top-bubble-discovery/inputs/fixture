@@ -1,0 +1,58 @@
+{
+  "card": "# Two-loop gamma* -> d dbar vertex with a top bubble on the exchanged gluon.\n# The open quark line, closed top loop and colour singlet exercise Dirac,\n# colour and Lorentz reduction inside nested local and integrated UV\n# counterterms, which dominate generation. Building one evaluator without\n# compilation keeps that symbolic work the main cost.\n# The builtin SM lets each revision read its own model format.\ncommands = [\n  \"import model sm-default\",\n  \"remove processes\",\n  \"set model MT=173.0\",\n  \"set model WT=0.0\",\n  \"import graphs benchmarks/performance/gamma-star-ddbar-top-bubble.dot -p gamma_star_ddbar -i 2L\",\n  \"generate existing -p gamma_star_ddbar -i 2L\",\n  \"quit\",\n]\n\n[cli_settings.global.n_cores]\nfeyngen = 1\ngenerate = 1\ncompile = 1\nintegrate = 1\n\n[cli_settings.global.generation]\n# Keep the DOT's loop momentum basis, so the fixed points stay meaningful.\noverride_lmb_heuristics = true\n\n[cli_settings.global.generation.uv]\nsubtract_uv = true\nsoftct = false\ngenerate_integrated = true\n\n[cli_settings.global.generation.evaluator]\niterative_orientation_optimization = false\nstore_atom = false\ncompile = false\nsummed = false\nsummed_function_map = false\n\n[cli_settings.global.generation.threshold_subtraction]\nenable_thresholds = false\ncheck_esurface_at_generation = false\n\n[cli_settings.global.generation.tropical_subgraph_table]\ndisable_tropical_generation = true\n\n[default_runtime_settings.general]\nevaluator_method = \"SingleParametric\"\nenable_cache = false\nm_uv = 91.188\nmu_r = 91.188\n\n[default_runtime_settings.subtraction]\ndisable_threshold_subtraction = true\n\n[default_runtime_settings.sampling]\ngraphs = \"monte_carlo\"\norientations = \"summed\"\nlmb_multichanneling = true\nlmb_channels = \"monte_carlo\"\ncoordinate_system = \"spherical\"\nmapping = \"linear\"\nb = 1.0\n\n[default_runtime_settings.kinematics]\ne_cm = 300.0\n\n[default_runtime_settings.kinematics.externals]\ntype = \"constant\"\n\n[default_runtime_settings.kinematics.externals.data]\nmomenta = [\n  [150.0, 0.0, 0.0, 150.0],\n  [150.0, 0.0, 0.0, -150.0],\n  \"dependent\",\n]\nhelicities = [1, -1, -1]\n\n[default_runtime_settings.stability]\nrotation_axis = []\n",
+  "corpus": {
+    "process_id": 0,
+    "integrand": "2L",
+    "continuous_dimension": 6,
+    "discrete_dim": [
+      0,
+      0
+    ],
+    "inputs": [
+      "benchmarks/performance/gamma-star-ddbar-top-bubble.dot"
+    ],
+    "points": [
+      [
+        0.3684805278343727,
+        0.20242350926484026,
+        0.48242524836619227,
+        0.3919994435419629,
+        0.14345675651437087,
+        0.47075342347077187
+      ],
+      [
+        0.23,
+        0.31,
+        0.41,
+        0.53,
+        0.67,
+        0.79
+      ]
+    ],
+    "process": "gamma_star_ddbar",
+    "graph_name": "top_bubble_vertex"
+  },
+  "config": {
+    "schema_version": 2,
+    "pairs": 5,
+    "evaluator_methods": [
+      "SingleParametric"
+    ],
+    "reference_method": "SingleParametric",
+    "fixture_timeout_seconds": 240,
+    "bench_duration_seconds": 1.0,
+    "bench_batches": 10,
+    "required_metrics": [
+      "generation_seconds",
+      "warm_runtime_seconds_per_sample",
+      "generation_peak_ram_bytes"
+    ],
+    "correctness_tolerance": {
+      "absolute": 1e-14,
+      "relative": 1e-09
+    },
+    "family": "tensor-reduction"
+  },
+  "representation_hashes": {},
+  "certified_imaginary_zero": null
+}
