@@ -13,10 +13,13 @@
 //! reference output (expression and ordered slots); an output that is not is
 //! canonized (after full expansion for the BMHV cases) and must equal the
 //! reference canonical form exactly. `RESULT` carries the mean clock values
-//! and the canonical witness.
+//! and the canonical witness. Every operation keeps the ordered interface,
+//! except the BMHV physical projection, whose native four-dimensional output
+//! interface is part of its witness.
 //!
-//! The driver uses only public Idenso APIs that GammaLoop `main`, PR #457 and
-//! PR #452 share, so one driver and one Cargo lock build every revision.
+//! The driver uses only public Idenso APIs that GammaLoop `main`, PR #457,
+//! PR #452 and PR #456 share, so one driver and one Cargo lock build every
+//! revision.
 
 use std::env;
 use std::fs;
@@ -28,7 +31,7 @@ use std::time::{Duration, Instant};
 use idenso::color::ColorSimplifySettings;
 use idenso::dirac::{BmhvSpaces, GammaScheme, GammaSimplifySettings};
 use idenso::representations;
-use idenso::tensor::{AlgebraSettings, ContractSettings, SymbolicTensor};
+use idenso::tensor::{AlgebraSettings, ContractSettings, ReductionStatus, SymbolicTensor};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use spenso::network::tags::SPENSO_TAG;
@@ -42,7 +45,7 @@ use symbolica::symbol;
 
 type Tensor = SymbolicTensor<PartialStructure>;
 
-const VERSION: &str = "gammabench-idenso-tensor-reduction driver 2";
+const VERSION: &str = "gammabench-idenso-tensor-reduction driver 3";
 /// Local namespace replacing the workflow namespaces of the saved inputs, as
 /// in Idenso's own `dummy_collection` example and chain precheck tests.
 const NAMESPACE: &str = "idenso_tensor_reduction";
@@ -81,7 +84,20 @@ const BMHV_WORDS: Fixture = Fixture {
     sha256: "e1662498c95e7e682d729cd3c1a10fcfdffd512f5756f83a33691f5acac2d4d7",
 };
 
-/// The BMHV dimension symbols `d` and `dh` of the synthetic fixture.
+/// Synthetic BMHV sum of 200 settled summands and five active multi-pass
+/// products (`fixtures/generate_bmhv_settled_summands.py simplify`).
+const BMHV_SETTLED_SIMPLIFY: Fixture = Fixture {
+    file: "bmhv-settled-simplify.expr",
+    sha256: "87c2650a0d59ba98fe262475c6523fd65ac1c9e8f7905672cb2189594e435fb5",
+};
+/// Synthetic BMHV sum of 320 settled summands and four active multi-pass
+/// products (`fixtures/generate_bmhv_settled_summands.py projection`).
+const BMHV_SETTLED_PROJECTION: Fixture = Fixture {
+    file: "bmhv-settled-projection.expr",
+    sha256: "9d164fff0bb6e2009d622d5422c3263415f7d07750c4a69f24076ad895998b14",
+};
+
+/// The BMHV dimension symbols `d` and `dh` of the synthetic fixtures.
 const BMHV_FULL: &str = "idenso_tensor_reduction::d";
 const BMHV_HAT: &str = "idenso_tensor_reduction::dh";
 /// Built with the symbols, before any clock.
@@ -98,6 +114,12 @@ enum Operation {
     /// `simplify_algebra` with default Dirac settings in the BMHV scheme
     /// (`GammaScheme::Bmhv`) only.
     BmhvGamma,
+    /// `simplify_algebra` with default Dirac settings in the BMHV scheme and
+    /// epsilon simplification, which must report `ReductionStatus::Complete`.
+    BmhvGammaEpsilon,
+    /// `BmhvSpaces::physical_projection`, which maps the full and barred
+    /// interface slots to the native `mink(4)`.
+    BmhvPhysicalProjection,
     /// `canonize()`.
     Canonize,
 }
@@ -109,6 +131,8 @@ impl Operation {
             Self::Gamma => "simplify-algebra-gamma",
             Self::Color => "simplify-algebra-color",
             Self::BmhvGamma => "simplify-algebra-gamma-bmhv",
+            Self::BmhvGammaEpsilon => "simplify-algebra-gamma-bmhv-epsilon",
+            Self::BmhvPhysicalProjection => "bmhv-physical-projection",
             Self::Canonize => "canonize",
         }
     }
@@ -117,7 +141,24 @@ impl Operation {
     /// may group equal scalar coefficients differently between revisions
     /// (`dh*(2*A-2*B)-4*A+4*B` versus `(2*dh-4)*A+(4-2*dh)*B`).
     fn expanded_witness(self) -> bool {
-        matches!(self, Self::BmhvGamma)
+        matches!(
+            self,
+            Self::BmhvGamma | Self::BmhvGammaEpsilon | Self::BmhvPhysicalProjection
+        )
+    }
+
+    /// Whether the output keeps the input's ordered interface. The physical
+    /// projection replaces each full or barred interface slot by its native
+    /// four-dimensional slot; its output interface is part of the witness.
+    fn preserves_interface(self) -> bool {
+        !matches!(self, Self::BmhvPhysicalProjection)
+    }
+
+    fn bmhv_spaces() -> Result<BmhvSpaces, String> {
+        BMHV_SPACES
+            .get()
+            .copied()
+            .ok_or_else(|| "the BMHV spaces are built with the symbols".into())
     }
 
     fn apply(self, tensor: &Tensor) -> Result<Tensor, String> {
@@ -149,6 +190,23 @@ impl Operation {
                     ..Default::default()
                 })
             }
+            Self::BmhvGammaEpsilon => {
+                let spaces = Self::bmhv_spaces()?;
+                let reduced = algebra(AlgebraSettings {
+                    gamma: Some(
+                        GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(spaces)),
+                    ),
+                    epsilon: true,
+                    ..Default::default()
+                })?;
+                if reduced.reduction_status() != ReductionStatus::Complete {
+                    return Err("BMHV simplification did not reach a fixed point".into());
+                }
+                Ok(reduced)
+            }
+            Self::BmhvPhysicalProjection => Self::bmhv_spaces()?
+                .physical_projection(tensor)
+                .map_err(|error| format!("physical_projection: {error}")),
             Self::Canonize => tensor
                 .canonize()
                 .map_err(|error| format!("canonize: {error}")),
@@ -249,6 +307,18 @@ const CASES: &[Case] = &[
         operation: Operation::BmhvGamma,
         reference: Reference::First,
     },
+    Case {
+        id: "bmhv-settled-simplify",
+        fixture: BMHV_SETTLED_SIMPLIFY,
+        operation: Operation::BmhvGammaEpsilon,
+        reference: Reference::First,
+    },
+    Case {
+        id: "bmhv-settled-projection",
+        fixture: BMHV_SETTLED_PROJECTION,
+        operation: Operation::BmhvPhysicalProjection,
+        reference: Reference::First,
+    },
 ];
 
 struct Arguments {
@@ -322,7 +392,13 @@ fn register_symbols() -> Result<(), String> {
         .map_err(|error| format!("BMHV spaces: {error}"))?;
     BMHV_SPACES
         .set(spaces)
-        .map_err(|_| "the BMHV spaces are built once".to_string())
+        .map_err(|_| "the BMHV spaces are built once".to_string())?;
+    // Compact vectors `p0`..`p5` of the settled-summand fixtures, registered
+    // last so that every earlier registration keeps its order.
+    for vector in 0..6 {
+        SPENSO_TAG.rank_one_tensor_symbol(&format!("{NAMESPACE}::p{vector}"));
+    }
+    Ok(())
 }
 
 fn parse(source: &str) -> Result<Atom, String> {
@@ -418,7 +494,9 @@ impl ReferenceReduction {
         let admitted = Tensor::infer(input.clone()).map_err(|error| format!("infer: {error}"))?;
         let input_slots = slot_identities(&admitted.structure().logical_slots());
         let output = case.operation.apply(&admitted)?;
-        if output.structure().logical_slots() != admitted.structure().logical_slots() {
+        if case.operation.preserves_interface()
+            && output.structure().logical_slots() != admitted.structure().logical_slots()
+        {
             return Err(format!(
                 "{} changed the ordered interface",
                 case.operation.name()
