@@ -1,0 +1,38 @@
+# Fixture attribution and provenance
+
+These five files are unmodified copies of saved GammaLoop workflow inputs from
+the GammaLoop repository, <https://github.com/alphal00p/gammaloop>. GammaLoop
+states that there are no usage restrictions for GammaLoop (repository
+`LICENSE`); the expressions are retained here only as frozen benchmark inputs.
+
+Copied from GammaLoop `main` at commit
+`b214f5683ab3431b9c3a3931fcc99940e3eb9c95` (2026-12-21). The bytes are
+identical at its parent `ec5210a53ada24297337aa0a6f8da92548bd321a` and at the
+PR #457 head `9a2027315b328ecc8786743c2f0468acc4affcd9`
+(`idenso-hygienic-dummy-scopes`).
+
+| Fixture | GammaLoop source path | Introduced in | SHA-256 |
+| --- | --- | --- | --- |
+| `aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym` | `crates/idenso/tests/fixtures/` | `4fdbf430b29edd24b9e1292c07ab24a151427dc7` | `1466fa00bf69c90b3261e16f58bd62fa78b2ac2c653b9437835d4300e93fd5f3` |
+| `aa_aa_2l_gl16_odd_trace_term.sym` | `crates/idenso/tests/fixtures/` | `c99d433aba6902a9e7b93f14905f331628bed3e9` | `d0db81f5a3cd632034fc3bf9c275dbd396ff16998d5f0e0cd863b2dcb180d894` |
+| `d11_contracted_temporal_chain.sym` | `crates/idenso/tests/fixtures/` | `c99d433aba6902a9e7b93f14905f331628bed3e9` | `0121848d8da6f27593677afb4c46ec10192637d2d3cb82bad110690dd5d00c60` |
+| `fk0032-projected.expr` | `crates/idenso/benches/data/` | `c99d433aba6902a9e7b93f14905f331628bed3e9` | `dabfc5a6acf62654433ec7c5651a710f760ff01706cf782260464dc1f3dd8e00` |
+| `massive-fermion-ladder.expr` | `crates/idenso/benches/data/` | `c99d433aba6902a9e7b93f14905f331628bed3e9` | `71b901a8b7a14ab411085c96e1dac850a9033c5d7958594d71fbb466c267ef2f` |
+
+What they are, as described by GammaLoop's `crates/idenso/examples/dummy_collection.rs`:
+
+- `aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym`: the GL16
+  `aa -> aa` two-loop numerator at the start of integrated UV processing, after
+  metric simplification; a flat sum of 64 terms with four external Minkowski slots.
+- `aa_aa_2l_gl16_odd_trace_term.sym`: one top-level summand of that numerator
+  whose nine gamma matrices form a single closed spinor cycle (an odd trace).
+- `d11_contracted_temporal_chain.sym`: the literal contracted D11 temporal
+  gamma chain of a rejected analytic numerator.
+- `fk0032-projected.expr`: the projected FK0032 numerator (factored).
+- `massive-fermion-ladder.expr`: the massive fermion ladder numerator (factored).
+
+The driver rewrites the namespaces `gammalooprs::` and
+`subclass_preservation_benchmark::` to its local `idenso_tensor_reduction::`
+in memory before parsing, as GammaLoop's own example and chain-precheck tests
+do. The committed files are never changed, and the driver rejects any fixture
+whose SHA-256 differs from the table above.

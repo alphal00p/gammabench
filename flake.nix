@@ -17,6 +17,11 @@
       url = "github:alphal00p/gammaloop/d83bfc69055908a64808ffbbe7ea345b5f5a8ec5";
       flake = false;
     };
+    # Idenso tensor-reduction benchmark only; generation keeps `gammaloop`.
+    gammaloop-idenso = {
+      url = "github:alphal00p/gammaloop/b214f5683ab3431b9c3a3931fcc99940e3eb9c95";
+      flake = false;
+    };
     symbolica = {
       url = "github:symbolica-dev/symbolica/ed2374f1d880d52c3a7ca48cd7c22f4baad5c020";
       flake = false;
