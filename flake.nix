@@ -22,6 +22,11 @@
       url = "github:alphal00p/gammaloop/8cbb1f275d1ed9011bd37790292e0671e9b6c332";
       flake = false;
     };
+    # Numerator-family evaluator benchmark only: the measured GammaLoop CLI.
+    gammaloop-evaluators = {
+      url = "github:alphal00p/gammaloop/8cbb1f275d1ed9011bd37790292e0671e9b6c332";
+      flake = false;
+    };
     symbolica = {
       url = "github:symbolica-dev/symbolica/ed2374f1d880d52c3a7ca48cd7c22f4baad5c020";
       flake = false;

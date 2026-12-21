@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "id": "numerator-family-evaluators",
+  "description": "GammaLoop integrand generation dominated by numerator-family preparation, sharing and evaluator construction, measured as complete gammaloop CLI processes over frozen run cards: the GL297 NNLO e+ e- > t t~ h graph with UV and threshold counterterm stacks that reuse one large SM numerator, and the thermal GL1 gluon self-energy with uncontracted colour and Lorentz tensors (do_algebra = false). Outside the clock, a fresh generation is evaluated at fixed x-space points for every evaluator method the card builds and must agree with frozen reference values within relative 1e-9. Built from GammaLoop's own gammaloop-api CLI at the flake input gammaloop-evaluators, so revisions such as PR #438 (numerator-family caching, combination-first family preparation and dual-component sharing) compare with the same cards.",
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.numerator_families.graph": {
+        "label": "Generated graph",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.numerator_families.card": {
+        "label": "Frozen run card",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.numerator_families.counterterms": {
+        "label": "Counterterm stacks",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.numerator_families.do_algebra": {
+        "label": "Numerator algebra before evaluator construction",
+        "type": "boolean",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.numerator_families.evaluator_methods": {
+        "label": "Evaluator methods built and validated",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      }
+    },
+    "values": {
+      "operation": "evaluator-construction",
+      "target": "integrand",
+      "purpose": "performance",
+      "topic": [
+        "integrands",
+        "numerators",
+        "evaluation"
+      ],
+      "numeric.precision": "f64",
+      "implementation.tool": "gammaloop",
+      "implementation.tool_label": "GammaLoop",
+      "implementation.way": "cli",
+      "implementation.way_label": "CLI"
+    },
+    "cases": {
+      "gl297-nnlo-thresholds": {
+        "problem.id": "gammaloop-epem-tth-gl297-nnlo",
+        "physics.model": "sm-default",
+        "physics.kind": "cross-section",
+        "physics.process": "e+ e- > t t~ h",
+        "physics.loops.forward": 4,
+        "physics.external_legs": 2,
+        "physics.mass_regime": "mixed",
+        "physics.kinematics": "physical",
+        "x.numerator_families.graph": "GL297",
+        "x.numerator_families.card": "gl297-nnlo-thresholds.toml",
+        "x.numerator_families.counterterms": "local and integrated UV, threshold counterterms",
+        "x.numerator_families.do_algebra": false,
+        "x.numerator_families.evaluator_methods": 1
+      },
+      "gl1-thermal-tensors": {
+        "problem.id": "gammaloop-gluon-self-energy-gl1-thermal",
+        "physics.model": "sm-thermal",
+        "physics.kind": "amplitude",
+        "physics.process": "g > g (thermal medium)",
+        "physics.loops.amplitude": 2,
+        "physics.external_legs": 2,
+        "x.numerator_families.graph": "GL1",
+        "x.numerator_families.card": "gl1-thermal-tensors.toml",
+        "x.numerator_families.counterterms": "local UV",
+        "x.numerator_families.do_algebra": false,
+        "x.numerator_families.evaluator_methods": 1
+      }
+    }
+  },
+  "contracts": {
+    "gammaloop-cli-generation-fixed-point-v1": {
+      "description": "Run a frozen GammaLoop run card with the gammaloop CLI from a clean state and one generation worker: import the card's built-in model and its parameter settings, import the frozen DOT graph with the card's process specification, generate the integrand with `generate existing` and save the state. Outside the clock the validator repeats that generation in a separate directory, requires the card's graph to be generated with at least one evaluator, and evaluates the integrand with `inspect` at the case's fixed x-space points for every evaluator method the card builds. Each displayed value (integrand times parameterization Jacobian) must be finite, nonzero and agree with the frozen reference value within the case tolerance (relative 1e-9, with an absolute floor for components that vanish up to round-off). The witness is the SHA-256 of the case's reference entry with the graph names, methods and point count.",
+      "included": [
+        "Process startup, CLI argument parsing and state initialisation",
+        "Importing the card's built-in GammaLoop model and applying its model parameter settings",
+        "Importing the frozen DOT graph with the card's process specification",
+        "Complete integrand generation by `generate existing`: numerators, UV and threshold counterterm stacks enabled by the card, numerator-family preparation, caching and sharing, and construction of every evaluator method the card enables",
+        "Saving the generated state, its settings and logs to disk",
+        "Process teardown"
+      ],
+      "excluded": [
+        "Building the gammaloop executable",
+        "Evaluator compilation (every card sets compile = false)",
+        "Integrand evaluation and sampling",
+        "Copying the frozen inputs into the sample work directory",
+        "Validation: the second, untimed generation, the inspect evaluations and the reference comparison"
+      ]
+    }
+  },
+  "metrics": {},
+  "tools": {
+    "gammaloop": {
+      "kind": "executable",
+      "path": "./gammaloop",
+      "version": "measured GammaLoop commit (set by the Nix recipe)"
+    },
+    "python": {
+      "kind": "executable",
+      "path": "./python3",
+      "version": "Python",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "gl297-nnlo-thresholds",
+      "case": "gl297-nnlo-thresholds",
+      "engine": "gammaloop",
+      "variant": "cli-generation",
+      "contract": "gammaloop-cli-generation-fixed-point-v1",
+      "tool_ids": [
+        "gammaloop",
+        "python"
+      ],
+      "inputs": {
+        "card": "cards/gl297-nnlo-thresholds.toml",
+        "graph": "fixtures/epem-tth-gl297.dot",
+        "reference": "reference.json"
+      },
+      "environment": {
+        "RAYON_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "GL_LOGFILE_FILTER": "off"
+      },
+      "timeout_seconds": 900,
+      "argv": [
+        "{tool:gammaloop}",
+        "--clean-state",
+        "-s",
+        "{workdir}/state",
+        "{workdir}/gl297-nnlo-thresholds.toml"
+      ],
+      "validation_command": [
+        "{tool:python}",
+        "-I",
+        "{suite_dir}/validate.py",
+        "--gammaloop",
+        "{tool:gammaloop}",
+        "--case",
+        "gl297-nnlo-thresholds",
+        "--reference",
+        "{workdir}/reference.json",
+        "--work-dir",
+        "{workdir}"
+      ],
+      "validation_equivalence_fields": [
+        "case",
+        "reference_sha256",
+        "graphs",
+        "evaluator_methods",
+        "points",
+        "qualified"
+      ]
+    },
+    {
+      "id": "gl1-thermal-tensors",
+      "case": "gl1-thermal-tensors",
+      "engine": "gammaloop",
+      "variant": "cli-generation",
+      "contract": "gammaloop-cli-generation-fixed-point-v1",
+      "tool_ids": [
+        "gammaloop",
+        "python"
+      ],
+      "inputs": {
+        "card": "cards/gl1-thermal-tensors.toml",
+        "graph": "fixtures/gluon-self-energy-gl1.dot",
+        "reference": "reference.json"
+      },
+      "environment": {
+        "RAYON_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "GL_LOGFILE_FILTER": "off"
+      },
+      "timeout_seconds": 600,
+      "argv": [
+        "{tool:gammaloop}",
+        "--clean-state",
+        "-s",
+        "{workdir}/state",
+        "{workdir}/gl1-thermal-tensors.toml"
+      ],
+      "validation_command": [
+        "{tool:python}",
+        "-I",
+        "{suite_dir}/validate.py",
+        "--gammaloop",
+        "{tool:gammaloop}",
+        "--case",
+        "gl1-thermal-tensors",
+        "--reference",
+        "{workdir}/reference.json",
+        "--work-dir",
+        "{workdir}"
+      ],
+      "validation_equivalence_fields": [
+        "case",
+        "reference_sha256",
+        "graphs",
+        "evaluator_methods",
+        "points",
+        "qualified"
+      ]
+    }
+  ]
+}
