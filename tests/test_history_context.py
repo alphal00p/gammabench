@@ -707,11 +707,11 @@ class NixHistoryTests(unittest.TestCase):
         # The receipt declares the helper, but the task declaring it was not
         # selected, so the capture retains no binding: only its literal path.
         path, digest = "/nix/store/shared-helper/bin/helper", "6" * 64
-        def completion(argument, *, found=None, bound_path=None):
+        def completion(argument, *, found=None, bound_path=None, declared=digest):
             def unselected(snapshot, suite):
                 variants = snapshot["provenance"]["nix_build"]["build"]["variants"]
                 for label, variant in variants.items():
-                    helper = {"path": path, "sha256": digest}
+                    helper = {"path": path, "sha256": declared}
                     variant["receipt"]["build"]["executables"]["helper"] = helper
                     if bound_path:
                         name = label + ".helper"
@@ -736,9 +736,18 @@ class NixHistoryTests(unittest.TestCase):
                 ("embedded and unhashed", "--reference=" + path, None, unhashed),
                 ("whole and unhashed", path, None, unhashed),
                 ("embedded with other content", "--reference=" + path, "9" * 64, differs),
-                ("whole with other content", path, "9" * 64, differs)):
+                ("whole with other content", path, "9" * 64, differs),
+                ("attached and unhashed", "-r" + path, None, unhashed),
+                ("attached with other content", "-r" + path, "9" * 64, differs),
+                ("attached before a path boundary", "-r" + path + "/data", None, unhashed),
+                # Equal digests are evidence only when they are actual hashes.
+                ("matching invalid digests", path, ("invalid", "invalid"), differs),
+                ("embedded with matching invalid digests", "--reference=" + path, ("invalid", "invalid"), differs),
+                ("invalid receipt digest", path, ("invalid", digest), differs),
+                ("invalid command digest", path, (digest, "invalid"), differs)):
             with self.subTest(helper=name):
-                pair, history = completion(argument, found=found)
+                declared, found = found if isinstance(found, tuple) else (digest, found)
+                pair, history = completion(argument, found=found, declared=declared)
                 self.assertEqual(pair["status"], "suppressed")
                 self.assertEqual(pair["pairs"], [])
                 self.assertEqual(history["evidence"]["executable_verification"], [message])
@@ -748,11 +757,21 @@ class NixHistoryTests(unittest.TestCase):
         # Verified content stays comparable, held fixed by its literal path, and
         # is found under the resolved path when a retained binding records one.
         for bound_path in (None, "/nix/store/shared-helper/bin/helper-1.0"):
-            with self.subTest(bound_path=bound_path):
-                pair, history = completion(path, found=digest, bound_path=bound_path)
-                self.assertEqual(pair["status"], "comparable", pair["reasons"])
-                self.assertEqual(history["reason"], "")
-                self.assertEqual(history["context"]["validation"][0]["command_files"], {bound_path or path: digest})
+            for argument in (path, "--reference=" + path, "-r" + path):
+                with self.subTest(bound_path=bound_path, argument=argument):
+                    pair, history = completion(argument, found=digest, bound_path=bound_path)
+                    self.assertEqual(pair["status"], "comparable", pair["reasons"])
+                    self.assertEqual(history["reason"], "")
+                    self.assertEqual(history["evidence"]["executable_verification"], [])
+                    self.assertEqual(history["context"]["validation"][0]["command_files"],
+                                     {bound_path or path: digest})
+        # A longer filename that merely starts with the path is another file.
+        for suffix in ("2", "-1.0", ".sh", "_debug", "++"):
+            for option in ("", "-r", "--reference="):
+                with self.subTest(option=option, suffix=suffix):
+                    pair, history = completion(option + path + suffix)
+                    self.assertEqual(pair["status"], "comparable", pair["reasons"])
+                    self.assertEqual(history["evidence"]["executable_verification"], [])
 
     def test_environment_overrides_replace_the_tools_a_task_names(self):
         def completion(overrides, value):

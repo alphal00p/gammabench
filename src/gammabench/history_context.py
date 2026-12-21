@@ -210,6 +210,24 @@ def _bound_executable(executables: dict, bindings: dict, name: str, label: str) 
     return executable
 
 
+def _is_sha256(value) -> bool:
+    return isinstance(value, str) and bool(SHA256.fullmatch(value))
+
+
+def _same_content(executable: dict, found) -> bool:
+    """Whether file evidence is an actual content hash equal to the receipt's."""
+    return _is_sha256(found) and executable.get("sha256") == found
+
+
+def _names_path(token: str, path: str) -> bool:
+    """Whether an argument contains this exact path, not merely a longer filename's prefix.
+
+    What precedes the path is irrelevant: short options attach it directly,
+    as in `-r/nix/store/...`. `+` continues a filename, as in `clang++`.
+    """
+    return bool(re.search(re.escape(path) + r"(?![\w.+-])", token))
+
+
 def _path_forms(path: str) -> tuple[str, ...]:
     """A path as named and as resolved, which is how command file digests are keyed."""
     try:
@@ -227,12 +245,12 @@ def _executable_failures(task: dict, record: dict, receipt_executables: dict, bo
     instead be the interpreter the capture's host evidence records, by path
     and content. Every built executable the command names, by its expanded
     path or by a `{tool:...}` placeholder, whole or embedded in a larger
-    argument such as `--reference=...`, must have its actual content hash,
-    which must match its receipt. `receipt_executables` covers every executable
-    path the receipt declares, whether or not the capture selected a task that
-    binds it. `bound_tools` covers all of the receipt's tool bindings, including
-    those other tasks declare; a placeholder outside them fails when the
-    receipt declares executables.
+    argument such as `--reference=...` or `-r...`, must have its actual content
+    hash, a valid SHA-256 that must match its receipt. `receipt_executables`
+    covers every executable path the receipt declares, whether or not the
+    capture selected a task that binds it. `bound_tools` covers all of the
+    receipt's tool bindings, including those other tasks declare; a placeholder
+    outside them fails when the receipt declares executables.
     """
     validation = record.get("phase") == "validation"
     phase = "validation" if validation else "measured"
@@ -246,16 +264,18 @@ def _executable_failures(task: dict, record: dict, receipt_executables: dict, bo
         executable = receipt_executables.get(path)
         aliases = [alias for alias, value in receipt_executables.items() if value is executable]
         return next((files[form] for form in (*_path_forms(path), *aliases) if form in files), None)
-    if not SHA256.fullmatch(str(digest(command[0]) or "")):
+    if not _is_sha256(digest(command[0])):
         failures.append("The " + phase + " command lacks its actual executable content hash.")
     elif runner_python:
         if command[0] != host.get("python_executable") or digest(command[0]) != host.get("python_sha256"):
             failures.append("The " + phase + " program is not the Python interpreter its capture host records.")
     elif declares and not any(form in receipt_executables for form in _path_forms(command[0])):
         failures.append("The " + phase + " program is not an executable bound to its Nix receipt.")
-    # Expanded executable paths, whole or after a delimiter such as `=`.
+    # Expanded executable paths anywhere in an argument, and whole or delimited
+    # pieces that only resolve to one.
     pieces = [piece for token in command for piece in [token, *_SEGMENT.split(token)] if piece]
     required = {form for piece in pieces for form in _path_forms(piece) if form in receipt_executables}
+    required |= {path for path in receipt_executables if any(_names_path(token, path) for token in command)}
     named = {match[1] for token in declared for match in _TOOL.finditer(token)}
     required |= {bound_tools[name] for name in named if name in bound_tools}
     if declares and not named <= bound_tools.keys():
@@ -264,7 +284,7 @@ def _executable_failures(task: dict, record: dict, receipt_executables: dict, bo
         found = digest(path)
         if found is None:
             failures.append("The " + phase + " command lacks the content hash of a Nix-built executable it names.")
-        elif receipt_executables[path].get("sha256") != found:
+        elif not _same_content(receipt_executables[path], found):
             failures.append(("Validation" if validation else "Measured")
                             + " command content differs from its Nix executable receipt.")
     return failures
@@ -446,7 +466,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             unverified += _executable_failures(task, record, receipt_executables, receipt_tools, declares, capture_host)
             unverified += ["Measured command content differs from its Nix executable receipt."
                            for path, digest in record["command_files_sha256"].items()
-                           if path in receipt_executables and receipt_executables[path].get("sha256") != digest]
+                           if path in receipt_executables and not _same_content(receipt_executables[path], digest)]
         if (not executed or not all(key in record for key in ("environment", "cpu", "measurement_backend"))
                 or not isinstance(record.get("environment"), dict)
                 or any(not isinstance(value, str) for value in record.get("environment", {}).values())):
@@ -492,7 +512,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             unverified += _executable_failures(task, record, receipt_executables, receipt_tools, declares, capture_host)
             unverified += ["Validation command content differs from its Nix executable receipt."
                            for path, digest in record["command_files_sha256"].items()
-                           if path in receipt_executables and receipt_executables[path].get("sha256") != digest]
+                           if path in receipt_executables and not _same_content(receipt_executables[path], digest)]
         if (not executed or not isinstance(record.get("environment"), dict)
                 or any(not isinstance(value, str) for value in record["environment"].values())):
             errors.append("Executed validation command, environment or file content evidence is missing.")
