@@ -15,8 +15,10 @@ from .schema import IDENTIFIER, SHA256, SchemaError, validate_suite
 from .snapshot import sha256, write_json
 
 BINDING = re.compile(r"\{(tool|source):([A-Za-z0-9_.-]+)\}")
-# Any number of separators may follow `{suite_dir}` or join components; the
-# captured reference is normalized (and checked for escapes) by _package_file.
+# A `{suite_dir}` reference embedded in a larger value. Any number of
+# separators may follow `{suite_dir}` or join components; the captured
+# reference is normalized (and checked for escapes) by _package_file. Whole
+# argv tokens use their complete remainder instead (see _suite_files).
 SUITE_FILE = re.compile(r"\{suite_dir\}/+([A-Za-z0-9_.+-]+(?:/+[A-Za-z0-9_.+-]+)*)")
 # Revision variants differ only in their measured sources and built tools.
 DECLARATION = ("tool_ids", "inputs", "workload_inputs", "argv", "validation_command", "environment",
@@ -47,10 +49,29 @@ def _harness(task: dict, root: Path, files: dict[str, str]) -> dict:
             return {key: local(item) for key, item in value.items()}
         return value
     declaration = {key: local(task[key]) for key in DECLARATION if key in task}
-    referenced = {_package_file(match) for value in (declaration.get(key) for key in ("argv", "validation_command", "environment"))
-                  for text in (value.values() if isinstance(value, dict) else value or [])
-                  for match in SUITE_FILE.findall(text)}
+    referenced = {_package_file(name) for key in ("argv", "validation_command", "environment")
+                  for name in _suite_files(declaration.get(key), whole=key != "environment")}
     return {"declaration": declaration, "files": {name: files.get(name) for name in sorted(referenced)}}
+
+
+def _suite_files(value, *, whole: bool) -> list[str]:
+    """`{suite_dir}/...` references in declared argv tokens or environment values.
+
+    An argv token that is one `{suite_dir}/...` path names the complete token
+    remainder, which may contain spaces or other non-identifier characters.
+    References embedded in larger values (search paths, `--flag=` options)
+    stop at the first character outside a conservative filename alphabet.
+    """
+    names = []
+    for text in (value.values() if isinstance(value, dict) else value or []):
+        if not isinstance(text, str):
+            continue
+        remainder = text[len("{suite_dir}"):].lstrip("/") if text.startswith("{suite_dir}/") else None
+        if whole and remainder and "{" not in remainder:
+            names.append(remainder)
+        else:
+            names += SUITE_FILE.findall(text)
+    return names
 
 
 def _package_file(name: str) -> str:

@@ -119,7 +119,10 @@ command files that actually ran (not only the digests the receipt declares; the
 Nix-built tool executables are checked against their receipts instead). A series
 of an assembled suite whose task-to-receipt mapping (`original_task_variants`)
 or history context is missing, or whose revision harness evidence is incomplete,
-fails closed instead of being paired.
+fails closed instead of being paired, as does any such pair in which either side
+measured or validated with an executable whose content differs from (or lacks
+evidence against) its Nix receipt. Whole `{suite_dir}/...` command arguments
+name their complete remainder, so packaged filenames may contain spaces.
 When a package contains several implementation variants, select matching original
 tasks with repeatable `--task` options, such as `--task sort-unstable`. Revision
 labels must not collapse different algorithms into the same comparison column.

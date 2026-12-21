@@ -141,6 +141,20 @@ class VariantTests(unittest.TestCase):
                 with self.assertRaisesRegex(SchemaError, 'escapes its package'):
                     variants._harness({'argv': ['{tool:python}', reference]}, root, files)
 
+    def test_whole_suite_dir_argv_tokens_keep_filenames_with_spaces(self):
+        root = self.root / 'package'
+        files = {'my driver.py': '1' * 64, 'my': '2' * 64, 'lib/a b.py': '3' * 64}
+        for reference in ('{suite_dir}/my driver.py', '{suite_dir}//my driver.py'):
+            with self.subTest(reference=reference):
+                task = {'argv': ['{tool:python}', reference]}
+                self.assertEqual(variants._harness(task, root, files)['files'], {'my driver.py': '1' * 64})
+        task = {'argv': ['{tool:python}', '{suite_dir}/lib//a b.py'],
+                'validation_command': ['{tool:python}', '{suite_dir}/my driver.py']}
+        self.assertEqual(variants._harness(task, root, files)['files'],
+                         {'lib/a b.py': '3' * 64, 'my driver.py': '1' * 64})
+        with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+            variants._harness({'argv': ['{tool:python}', '{suite_dir}/my dir/../../x.py']}, root, files)
+
     def test_all_variant_unsupported_and_censored_records_remain_visible(self):
         for label in self.packages:
             self.change(label, lambda suite: suite.update(

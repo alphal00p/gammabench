@@ -157,10 +157,13 @@ def _workdir_pattern(task: dict, record: dict) -> re.Pattern:
     boundary = "(?:^|(?<=[" + re.escape(_DELIMITERS) + "]))"
     end = "(?=/|$|[" + re.escape(_DELIMITERS) + "])"
     # The literal recovered roots, which may contain spaces or other
-    # delimiters, are tried first; an unknown root stops at any delimiter.
+    # delimiters, are used exclusively once known: other roots naming the same
+    # relative work directory stay untouched. Only when no root was recovered
+    # does a generic root, stopping at any delimiter, stand in.
     roots = [re.escape(root) for root in sorted(_staging_roots(task, record, work), key=len, reverse=True)]
-    unknown = "/[^" + re.escape(_DELIMITERS) + "]*?"
-    return re.compile(boundary + "(?:" + "|".join(roots + [unknown]) + ")" + re.escape(work) + end)
+    if not roots:
+        roots = ["/[^" + re.escape(_DELIMITERS) + "]*?"]
+    return re.compile(boundary + "(?:" + "|".join(roots) + ")" + re.escape(work) + end)
 
 
 def _suite_root(task: dict, record: dict) -> list[str]:
@@ -222,6 +225,10 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     result = {"schema_version": 1, "kind": "nix-build", "revision": None, "repository": "",
               "capture": "timing", "reason": "", "context": {}, "evidence": {"packaged_variants": packaged}}
     errors = []
+    # Executables that ran with content differing from, or without content
+    # evidence for, their Nix receipt. Built executables are excluded from the
+    # fixed harness, so these failures gate packaged revision pairs directly.
+    unverified = []
     if not all(key in task for key in ("id", "variant", "engine", "inputs", "tool_ids", "argv")):
         result["reason"] = "Nix capture lacks its retained task declaration."
         result["context"] = {"unknown": snapshot["id"] + ":" + str(task.get("task", "unknown"))}
@@ -298,6 +305,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
         if (not SHA256.fullmatch(str(executable.get("sha256", "")))
                 or executable.get("path") not in (binding.get("path"), binding.get("tool_path"))
                 or executable.get("sha256") != binding.get("sha256")):
+            # An unbound tool's actual content stays in the fixed harness below.
             errors.append("Measured executable bindings do not match the retained Nix receipt.")
         elif binding.get("tool_path"):
             bound_executables[binding["tool_path"]] = executable
@@ -333,12 +341,12 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
         files = {}
         program_digest = record["command_files_sha256"].get(record["command"][0])
         if not SHA256.fullmatch(str(program_digest or "")):
-            errors.append("The measured command lacks its actual executable content hash.")
+            unverified.append("The measured command lacks its actual executable content hash.")
         for path, digest in record["command_files_sha256"].items():
             built = bound_executables.get(path)
             if built is not None:
                 if built.get("sha256") != digest:
-                    errors.append("Measured command content differs from its Nix executable receipt.")
+                    unverified.append("Measured command content differs from its Nix executable receipt.")
             else:
                 files[normalize(path)] = digest
         runtime.append({"environment": {key: normalize(value) for key, value in record["environment"].items()},
@@ -368,13 +376,15 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             built = bound_executables.get(path)
             if built is not None:
                 if built.get("sha256") != digest:
-                    errors.append("Validation command content differs from its Nix executable receipt.")
+                    unverified.append("Validation command content differs from its Nix executable receipt.")
             else:
                 files[normalize(path)] = digest
         validation.append({"command": [normalize(value) for value in record["command"]], "command_files": files,
                            "environment": {key: normalize(value) for key, value in record["environment"].items()}})
     if "validation_command" in task and not validation:
         errors.append("The declared validation command has no executed validation record.")
+    unverified = list(dict.fromkeys(unverified))
+    errors += unverified
     if workload is None:
         errors.append("Immutable workload input identity is missing or inconsistent.")
     if not qualification.get("fields") or qualification.get("value") is None:
@@ -409,6 +419,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     result["evidence"] = {"packaged_variants": packaged, "receipt": provenance.get("nix_build_receipt"),
         "receipt_sha256": provenance.get("nix_build_receipt_sha256"), "variant": label,
         "original_task": original_task, "original_variant": implementation,
+        "executable_verification": unverified,
         "subject": subject, "source": copy.deepcopy(source), "executables": copy.deepcopy(executables),
         "runtime_records": [{key: record.get(key) for key in ("phase", "repeat", "command", "environment", "cpu",
                              "measurement_backend", "command_files_sha256", "inputs_sha256", "workload_inputs_sha256")} for record in measured]}
@@ -452,6 +463,13 @@ def _packaged(history) -> bool:
             and isinstance(history.get("evidence"), dict) and history["evidence"].get("packaged_variants") is True)
 
 
+def _unverified(history) -> list:
+    """The executable checks against its Nix receipt that this history failed."""
+    evidence = history.get("evidence") if isinstance(history, dict) else None
+    failures = evidence.get("executable_verification") if isinstance(evidence, dict) else None
+    return failures if isinstance(failures, list) else []
+
+
 def revision_pair_reason(left, right) -> str | None:
     """Reject a revision pair of one original task whose fixed harness differs.
 
@@ -459,7 +477,10 @@ def revision_pair_reason(left, right) -> str | None:
     each with its own original task id) legitimately declare different
     commands and are left to the semantic gates. A series of a packaged-variants
     assembly without its retained task-to-receipt mapping or history context,
-    however, cannot be placed in any role and fails closed.
+    however, cannot be placed in any role and fails closed. So does a pair
+    involving such a series when either side's measured or validating
+    executables failed verification against their Nix receipts: built
+    executables are checked there, not in the fixed harness.
     """
     a, b = _harness(left), _harness(right)
     unmapped = [(side, history) for side, history, harness in (("baseline", left, a), ("candidate", right, b))
@@ -468,6 +489,11 @@ def revision_pair_reason(left, right) -> str | None:
         return ("Packaged variant lacks its retained task-to-receipt mapping or history context, so its fixed "
                 "harness cannot be verified (" + "; ".join(
                     side + ": " + str(history.get("reason") or "no original task") for side, history in unmapped) + ").")
+    unverified = [(side, failures) for side, history in (("baseline", left), ("candidate", right))
+                  for failures in [_unverified(history)] if failures]
+    if unverified and (_packaged(left) or _packaged(right)):
+        return ("Packaged variant executables fail verification against their Nix receipts (" + "; ".join(
+            side + ": " + " ".join(map(str, failures)) for side, failures in unverified) + ").")
     if a is None or b is None or a[0] != b[0]:
         return None
     if _canonical(a[1]) != _canonical(b[1]):

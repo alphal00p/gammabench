@@ -211,7 +211,12 @@ class NixHistoryTests(unittest.TestCase):
                 (work + "/a " + work + "/b", "{workdir}/a {workdir}/b"),
                 (work + "-old/state", work + "-old/state"),
                 ("/tmp/perf runs/work/other/tasks/generate/measure-0003/work",
-                 "/tmp/perf runs/work/other/tasks/generate/measure-0003/work")):
+                 "/tmp/perf runs/work/other/tasks/generate/measure-0003/work"),
+                # Once the exact root is known, no generic root stands in.
+                ("/opt/other/tasks/generate/measure-0003/work",
+                 "/opt/other/tasks/generate/measure-0003/work"),
+                ("/opt/tools:/opt/other/tasks/generate/measure-0003/work/bin",
+                 "/opt/tools:/opt/other/tasks/generate/measure-0003/work/bin")):
             with self.subTest(value=value):
                 self.assertEqual(history_context._runtime_value(value, task, record, {}, "", ""), expected)
         # The staged input directory's root is recovered the same way.
@@ -346,6 +351,34 @@ class NixHistoryTests(unittest.TestCase):
                 self.assertEqual(pair["pairs"], [])
                 self.assertTrue(any("cannot be verified" in reason and "unambiguous" in reason
                                     for reason in pair["reasons"]), pair["reasons"])
+
+    def test_packaged_revisions_with_unverified_executables_fail_closed(self):
+        def completion(change=None):
+            analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
+            return next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        def measured(snapshot, suite):
+            # One candidate measurement ran different executable bytes while
+            # its receipt, bindings and every fixed-harness field still agree.
+            record = next(record for record in snapshot["records"]
+                          if record["task"] == "candidate.generate" and record["phase"] == "measure")
+            path = record["command"][0]
+            record["command_files_sha256"][path] = "9" * 64
+        def validated(snapshot, suite):
+            record = next(record for record in snapshot["records"]
+                          if record["task"] == "parent.generate" and record["phase"] == "validation")
+            record["command_files_sha256"][record["command"][0]] = "9" * 64
+        for mutate, side, message in (
+                (measured, "candidate", "Measured command content differs from its Nix executable receipt."),
+                (validated, "baseline", "Validation command content differs from its Nix executable receipt.")):
+            with self.subTest(change=mutate.__name__):
+                pair = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                    and side + ": " + message in reason for reason in pair["reasons"]),
+                                pair["reasons"])
+                # The fixed harness itself is unchanged: only the gate rejects it.
+                self.assertFalse(any("Fixed harness" in reason for reason in pair["reasons"]), pair["reasons"])
 
     def test_fixed_sources_build_harness_metric_and_actual_runtime_changes_split(self):
         reference = self.first(self.capture())["history"]["context"]
