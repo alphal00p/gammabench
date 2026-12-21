@@ -1,0 +1,604 @@
+{
+  "schema_version": 1,
+  "id": "idenso-tensor-reduction",
+  "description": "Idenso tensor contraction, Dirac/colour algebra and canonicalization on frozen GammaLoop workflow numerators (GL16 aa->aa two-loop, its odd-trace term, the D11 temporal chain, the projected FK0032 numerator and the massive fermion ladder). Each case admits the parsed expression as a typed SymbolicTensor and applies one public Idenso operation; the canonical output must match the recorded witness exactly. Built from GammaLoop's crates/idenso at the flake input gammaloop-idenso, so revisions such as PR #457 (hygienic dummy scopes) compare with the same driver.",
+  "contracts": {
+    "idenso-canonical-reduction-v1": {
+      "description": "Admit a frozen GammaLoop workflow expression with SymbolicTensor<PartialStructure>::infer and apply the case's Idenso operation. The result's Idenso canonical form (canonize), printed as Symbolica's symbol-order-independent canonical string, its SHA-256, its top-level term count and its ordered logical slots (each the namespace-qualified Symbolica canonical string of its slot atom rep(dim, index)) must equal the recorded witness exactly. Every timed output must be identical to the untimed reference output or have its canonical form.",
+      "included": [
+        "SymbolicTensor<PartialStructure>::infer of a fresh copy of the parsed workflow atom (typed admission, index and dummy-scope inference)",
+        "The case's public Idenso operation on the admitted tensor: contract(ContractSettings::default()), simplify_algebra with only default Dirac (gamma) or only default colour settings, or canonize()",
+        "Allocation and destruction of temporaries inside those calls; the admitted and reduced tensors are retained"
+      ],
+      "excluded": [
+        "Process startup, argument checks, fixture reading and its SHA-256 check",
+        "representations::initialize and registration of the momentum and index symbols",
+        "Namespace rewrite and Symbolica parsing of the fixture",
+        "Cloning the parsed atom before each timed iteration",
+        "One untimed reference reduction per process that supplies the canonical witness",
+        "Validation of every timed output: exact comparison of its expression and ordered slots with the reference output, and only on a mismatch its canonize and comparison with the reference canonical form",
+        "canonize of the reference output, canonical-string printing and hashing",
+        "Dropping the admitted and reduced tensors",
+        "Printing RESULT",
+        "GammaLoop graph processing, numerator construction, evaluator generation and every other step that produced the frozen inputs"
+      ]
+    }
+  },
+  "metrics": {
+    "compute_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "SymbolicTensor::infer plus the case's Idenso operation, from the cloned parsed atom through the retained reduced tensor; mean over the case's consecutive timed iterations in one process",
+      "result_field": "compute_ns"
+    },
+    "admit_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "The SymbolicTensor::infer part of compute_ns only; mean over the timed iterations",
+      "result_field": "admit_ns"
+    },
+    "reduce_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "The Idenso operation part of compute_ns only, on the admitted tensor; mean over the timed iterations",
+      "result_field": "reduce_ns"
+    }
+  },
+  "tools": {
+    "driver": {
+      "kind": "executable",
+      "path": "./idenso-tensor-reduction",
+      "version": "gammabench-idenso-tensor-reduction driver 1",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "gl16-gamma",
+      "case": "gl16-gamma",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym"
+      },
+      "expected": {
+        "case": "gl16-gamma",
+        "operation": "simplify-algebra-gamma",
+        "fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "fixture_sha256": "1466fa00bf69c90b3261e16f58bd62fa78b2ac2c653b9437835d4300e93fd5f3",
+        "iterations": 1,
+        "input_terms": 64,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_terms": 32,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_sha256": "4cb8826b4cd8209863fb9137031c72ac18c9dde7d3105c679cd67e7ed49f39ef",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "gl16-gamma",
+        "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "1"
+      ]
+    },
+    {
+      "id": "gl16-contract",
+      "case": "gl16-contract",
+      "engine": "idenso",
+      "variant": "contract",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym"
+      },
+      "expected": {
+        "case": "gl16-contract",
+        "operation": "contract",
+        "fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "fixture_sha256": "1466fa00bf69c90b3261e16f58bd62fa78b2ac2c653b9437835d4300e93fd5f3",
+        "iterations": 5,
+        "input_terms": 64,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_terms": 64,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_sha256": "dab09275935b240d6c2bcdf1bd0d73078b24e7dd20d6a6312f16543aeec573c7",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "gl16-contract",
+        "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "5"
+      ]
+    },
+    {
+      "id": "gl16-canonize",
+      "case": "gl16-canonize",
+      "engine": "idenso",
+      "variant": "canonize",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym"
+      },
+      "expected": {
+        "case": "gl16-canonize",
+        "operation": "canonize",
+        "fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "fixture_sha256": "1466fa00bf69c90b3261e16f58bd62fa78b2ac2c653b9437835d4300e93fd5f3",
+        "iterations": 5,
+        "input_terms": 64,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_terms": 64,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(2))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{spenso::index}::hedge(3))"
+        ],
+        "canonical_sha256": "dab09275935b240d6c2bcdf1bd0d73078b24e7dd20d6a6312f16543aeec573c7",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "gl16-canonize",
+        "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "5"
+      ]
+    },
+    {
+      "id": "gl16-odd-trace-gamma",
+      "case": "gl16-odd-trace-gamma",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/aa_aa_2l_gl16_odd_trace_term.sym"
+      },
+      "expected": {
+        "case": "gl16-odd-trace-gamma",
+        "operation": "simplify-algebra-gamma",
+        "fixture": "aa_aa_2l_gl16_odd_trace_term.sym",
+        "fixture_sha256": "d0db81f5a3cd632034fc3bf9c275dbd396ff16998d5f0e0cd863b2dcb180d894",
+        "iterations": 50,
+        "input_terms": 1,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_2)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_1)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_0)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_3)"
+        ],
+        "canonical_terms": 0,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_2)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_1)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_0)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::dim,idenso_tensor_reduction::{}::hedge_3)"
+        ],
+        "canonical_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "gl16-odd-trace-gamma",
+        "aa_aa_2l_gl16_odd_trace_term.sym",
+        "50"
+      ]
+    },
+    {
+      "id": "d11-chain-gamma",
+      "case": "d11-chain-gamma",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/d11_contracted_temporal_chain.sym"
+      },
+      "expected": {
+        "case": "d11-chain-gamma",
+        "operation": "simplify-algebra-gamma",
+        "fixture": "d11_contracted_temporal_chain.sym",
+        "fixture_sha256": "0121848d8da6f27593677afb4c46ec10192637d2d3cb82bad110690dd5d00c60",
+        "iterations": 200,
+        "input_terms": 1,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_terms": 1,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_sha256": "fc7de1afa3d7def18a72127003434e93f148f92640f0927c134c417bce566f45",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "d11-chain-gamma",
+        "d11_contracted_temporal_chain.sym",
+        "200"
+      ]
+    },
+    {
+      "id": "fk0032-color",
+      "case": "fk0032-color",
+      "engine": "idenso",
+      "variant": "simplify-algebra-color",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/fk0032-projected.expr"
+      },
+      "expected": {
+        "case": "fk0032-color",
+        "operation": "simplify-algebra-color",
+        "fixture": "fk0032-projected.expr",
+        "fixture_sha256": "dabfc5a6acf62654433ec7c5651a710f760ff01706cf782260464dc1f3dd8e00",
+        "iterations": 30,
+        "input_terms": 1,
+        "input_slots": [],
+        "canonical_terms": 1,
+        "canonical_slots": [],
+        "canonical_sha256": "9b19fa7b467d7dd9dae6709f29192c5e874531d223ec5e16a0ea3187879e9822",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "fk0032-color",
+        "fk0032-projected.expr",
+        "30"
+      ]
+    },
+    {
+      "id": "fk0032-contract",
+      "case": "fk0032-contract",
+      "engine": "idenso",
+      "variant": "contract",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/fk0032-projected.expr"
+      },
+      "expected": {
+        "case": "fk0032-contract",
+        "operation": "contract",
+        "fixture": "fk0032-projected.expr",
+        "fixture_sha256": "dabfc5a6acf62654433ec7c5651a710f760ff01706cf782260464dc1f3dd8e00",
+        "iterations": 20,
+        "input_terms": 1,
+        "input_slots": [],
+        "canonical_terms": 1,
+        "canonical_slots": [],
+        "canonical_sha256": "63f22a36fdadd4d122d80bfa816cab1bf6d6460fd9575b8937e6363811ab7b32",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "fk0032-contract",
+        "fk0032-projected.expr",
+        "20"
+      ]
+    },
+    {
+      "id": "ladder-contract",
+      "case": "ladder-contract",
+      "engine": "idenso",
+      "variant": "contract",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/massive-fermion-ladder.expr"
+      },
+      "expected": {
+        "case": "ladder-contract",
+        "operation": "contract",
+        "fixture": "massive-fermion-ladder.expr",
+        "fixture_sha256": "71b901a8b7a14ab411085c96e1dac850a9033c5d7958594d71fbb466c267ef2f",
+        "iterations": 1,
+        "input_terms": 1,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(1,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_terms": 1,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(1,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_sha256": "968be185b1905c6083683ad858ee3cb05b5852e4e633d9a832b6d6746a839d87",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "ladder-contract",
+        "massive-fermion-ladder.expr",
+        "1"
+      ]
+    },
+    {
+      "id": "ladder-canonize",
+      "case": "ladder-canonize",
+      "engine": "idenso",
+      "variant": "canonize",
+      "contract": "idenso-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/massive-fermion-ladder.expr"
+      },
+      "expected": {
+        "case": "ladder-canonize",
+        "operation": "canonize",
+        "fixture": "massive-fermion-ladder.expr",
+        "fixture_sha256": "71b901a8b7a14ab411085c96e1dac850a9033c5d7958594d71fbb466c267ef2f",
+        "iterations": 20,
+        "input_terms": 1,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(1,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_terms": 1,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::coad(8,idenso_tensor_reduction::{spenso::index}::hedge(1,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(0,1))",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::D,idenso_tensor_reduction::{spenso::index}::hedge(1,1))"
+        ],
+        "canonical_sha256": "d01f326189373a39d2c3748b5c8018e764be1787f3bb2d1e23bd273cb5ea0825",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "ladder-canonize",
+        "massive-fermion-ladder.expr",
+        "20"
+      ]
+    }
+  ],
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.idenso.call": {
+        "label": "Idenso call",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.idenso.fixture": {
+        "label": "Frozen GammaLoop input",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.idenso.input_terms": {
+        "label": "Input top-level terms",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 0
+      },
+      "x.idenso.canonical_terms": {
+        "label": "Canonical output terms",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 0
+      },
+      "x.idenso.timed_iterations": {
+        "label": "Timed iterations per process",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      }
+    },
+    "values": {
+      "operation": "tensor-contraction",
+      "target": "expression",
+      "purpose": "regression",
+      "topic": [
+        "tensors",
+        "algebra",
+        "numerators"
+      ],
+      "numeric.precision": "exact",
+      "implementation.tool_label": "Idenso (GammaLoop)"
+    },
+    "cases": {
+      "gl16-gamma": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-aa-aa-2l-gl16-integrated-uv-start",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default()), ..Default::default() })",
+        "x.idenso.fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "x.idenso.input_terms": 64,
+        "x.idenso.canonical_terms": 32,
+        "x.idenso.timed_iterations": 1
+      },
+      "gl16-contract": {
+        "operation": "tensor-contraction",
+        "problem.id": "gammaloop-aa-aa-2l-gl16-integrated-uv-start",
+        "x.idenso.call": "contract(ContractSettings::default())",
+        "x.idenso.fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "x.idenso.input_terms": 64,
+        "x.idenso.canonical_terms": 64,
+        "x.idenso.timed_iterations": 5
+      },
+      "gl16-canonize": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-aa-aa-2l-gl16-integrated-uv-start",
+        "x.idenso.call": "canonize()",
+        "x.idenso.fixture": "aa_aa_2l_gl16_integrated_uv_start_after_simplify_metrics.sym",
+        "x.idenso.input_terms": 64,
+        "x.idenso.canonical_terms": 64,
+        "x.idenso.timed_iterations": 5
+      },
+      "gl16-odd-trace-gamma": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-aa-aa-2l-gl16-odd-trace-term",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default()), ..Default::default() })",
+        "x.idenso.fixture": "aa_aa_2l_gl16_odd_trace_term.sym",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 0,
+        "x.idenso.timed_iterations": 50
+      },
+      "d11-chain-gamma": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-d11-contracted-temporal-chain",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default()), ..Default::default() })",
+        "x.idenso.fixture": "d11_contracted_temporal_chain.sym",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 1,
+        "x.idenso.timed_iterations": 200
+      },
+      "fk0032-color": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-fk0032-projected-numerator",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { color: Some(ColorSimplifySettings::default()), ..Default::default() })",
+        "x.idenso.fixture": "fk0032-projected.expr",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 1,
+        "x.idenso.timed_iterations": 30
+      },
+      "fk0032-contract": {
+        "operation": "tensor-contraction",
+        "problem.id": "gammaloop-fk0032-projected-numerator",
+        "x.idenso.call": "contract(ContractSettings::default())",
+        "x.idenso.fixture": "fk0032-projected.expr",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 1,
+        "x.idenso.timed_iterations": 20
+      },
+      "ladder-contract": {
+        "operation": "tensor-contraction",
+        "problem.id": "gammaloop-massive-fermion-ladder-numerator",
+        "x.idenso.call": "contract(ContractSettings::default())",
+        "x.idenso.fixture": "massive-fermion-ladder.expr",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 1,
+        "x.idenso.timed_iterations": 1
+      },
+      "ladder-canonize": {
+        "operation": "symbolic-simplification",
+        "problem.id": "gammaloop-massive-fermion-ladder-numerator",
+        "x.idenso.call": "canonize()",
+        "x.idenso.fixture": "massive-fermion-ladder.expr",
+        "x.idenso.input_terms": 1,
+        "x.idenso.canonical_terms": 1,
+        "x.idenso.timed_iterations": 20
+      }
+    }
+  }
+}

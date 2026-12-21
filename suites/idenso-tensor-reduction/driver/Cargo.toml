@@ -1,0 +1,34 @@
+# The Nix recipe (nix/idenso-tensor-reduction.nix) substitutes @GAMMALOOP_IDENSO@
+# with the store path of the flake input `gammaloop-idenso` and supplies the
+# committed lock nix/locks/idenso-tensor-reduction.lock; it builds --locked --offline.
+[package]
+name = "gammabench-idenso-tensor-reduction"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Gammabench driver: Idenso tensor contraction and algebra reductions of frozen GammaLoop inputs"
+
+[[bin]]
+name = "idenso-tensor-reduction"
+path = "src/main.rs"
+
+[dependencies]
+# GammaLoop crates at the measured revision; default (native) features as in GammaLoop.
+idenso = { path = "@GAMMALOOP_IDENSO@/crates/idenso" }
+spenso = { path = "@GAMMALOOP_IDENSO@/crates/spenso", default-features = false }
+symbolica = { version = "3.0.2", default-features = false }
+serde_json = "1"
+sha2 = "0.10"
+
+# GammaLoop's workspace patches; the lock keeps GammaLoop's resolved commits.
+[patch.crates-io]
+symbolica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+numerica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+graphica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+symbolica-typst-plugin = { git = "https://github.com/symbolica-dev/symbolica-typst-plugin", rev = "57b7455b37c30f4f87353c0073e49f5225e937ab" }
+
+# GammaLoop's own [profile.release]: fat LTO, other settings at Cargo defaults
+# (opt-level 3, 16 codegen units, no debug info).
+[profile.release]
+lto = "fat"
