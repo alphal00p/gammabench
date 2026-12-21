@@ -8,6 +8,7 @@ from gammabench.snapshot import load
 import test_report as report_fixtures
 
 RUNNER_PYTHON = "/nix/store/runner-python/bin/python3"
+RUNNER_PYTHON_SHA256 = "5" * 64
 
 
 def receipt(revision):
@@ -36,6 +37,8 @@ def nix_capture(fixture, revision="a" * 40, *, change=None, paired=False):
         receipts = {label: receipt(pin) for label, pin in versions}
         suite["tools"] = {}
         snapshot["tools"] = {}
+        # The runner records its own interpreter, which `{python}` expands to.
+        snapshot["host"].update(python_executable=RUNNER_PYTHON, python_sha256=RUNNER_PYTHON_SHA256)
         task_map = {}
         for index, task in enumerate(suite["tasks"]):
             label = versions[index][0] if paired else ""
@@ -408,10 +411,11 @@ class NixHistoryTests(unittest.TestCase):
                 if record["phase"] == "validation":
                     driver = record["command"][0]
                     record["command"] = [RUNNER_PYTHON, "/tmp/package/validate.py", *argument(driver)]
-                    record["command_files_sha256"] = {RUNNER_PYTHON: "5" * 64, "/tmp/package/validate.py": "7" * 64,
+                    record["command_files_sha256"] = {RUNNER_PYTHON: RUNNER_PYTHON_SHA256,
+                                                      "/tmp/package/validate.py": "7" * 64,
                                                       driver: record["command_files_sha256"][driver]}
             for record in records(snapshot, "candidate.generate", "validation"):
-                del record["command_files_sha256"][record["command"][-1].rsplit("=", 1)[-1]]
+                del record["command_files_sha256"][snapshot["tools"]["candidate.driver"]["tool_path"]]
         def validator_named(snapshot, suite):
             runner_validator(snapshot, suite, lambda driver: ["--binary", driver])
         def validator_embedded(snapshot, suite):
@@ -422,6 +426,10 @@ class NixHistoryTests(unittest.TestCase):
             runner_validator(snapshot, suite, lambda driver: ["--reference=" + driver])
             for task in suite["tasks"]:
                 task["validation_command"][-1] = "--reference=" + snapshot["tools"][task["tool_ids"][0]]["tool_path"]
+        def validator_placeholder(snapshot, suite):
+            # `@` ends no path, so only the declared `{tool:...}` template, and
+            # not the expanded argument, identifies the built driver.
+            runner_validator(snapshot, suite, lambda driver: ["--reference@" + driver])
         def validation_map(snapshot, suite):
             for record in records(snapshot, "parent.generate", "validation"):
                 del record["command_files_sha256"]
@@ -446,6 +454,8 @@ class NixHistoryTests(unittest.TestCase):
                  "The validation command lacks the content hash of a Nix-built executable it names."),
                 (validator_embedded_path, "candidate",
                  "The validation command lacks the content hash of a Nix-built executable it names."),
+                (validator_placeholder, "candidate",
+                 "The validation command lacks the content hash of a Nix-built executable it names."),
                 (validation_map, "baseline", "A validation command lacks its executed command or file content evidence."),
                 (validation_invalid, "candidate",
                  "A validation command lacks its executed command or file content evidence."),
@@ -460,7 +470,7 @@ class NixHistoryTests(unittest.TestCase):
                 self.assertTrue(any("fail verification against their Nix receipts" in reason
                                     and side + ": " in reason and message in reason.split(side + ": ", 1)[1]
                                     for reason in pair["reasons"]), pair["reasons"])
-                if mutate in (validator_named, validator_embedded, validator_embedded_path):
+                if mutate in (validator_named, validator_embedded, validator_embedded_path, validator_placeholder):
                     # Only the secondary executable fails: the program is verified.
                     self.assertFalse(any("actual executable content hash" in reason
                                          or "program is not an executable" in reason
@@ -570,7 +580,7 @@ class NixHistoryTests(unittest.TestCase):
                         script = "/tmp/assembled/variants/" + record["task"].split(".")[0] + "/validate.py"
                         record["command"] = [RUNNER_PYTHON, script, "--contract", "count",
                                              "--binary", driver, "--engine", "native"]
-                        record["command_files_sha256"] = {RUNNER_PYTHON: "5" * 64, script: "7" * 64,
+                        record["command_files_sha256"] = {RUNNER_PYTHON: RUNNER_PYTHON_SHA256, script: "7" * 64,
                                                           driver: record["command_files_sha256"][driver]}
                 if change:
                     change(snapshot, suite)
@@ -583,9 +593,9 @@ class NixHistoryTests(unittest.TestCase):
         pair, history = completion()
         self.assertEqual(pair["status"], "comparable", pair["reasons"])
         self.assertEqual(history["evidence"]["executable_verification"], [])
-        # The interpreter's content is compared as part of the fixed harness.
+        # The interpreter's content also stays part of the fixed harness.
         self.assertEqual(history["context"]["validation"][0]["command_files"],
-                         {RUNNER_PYTHON: "5" * 64, "{suite_dir}/validate.py": "7" * 64})
+                         {RUNNER_PYTHON: RUNNER_PYTHON_SHA256, "{suite_dir}/validate.py": "7" * 64})
         def interpreter(snapshot, suite):
             for record in validation(snapshot, "candidate.generate"):
                 record["command_files_sha256"][RUNNER_PYTHON] = "4" * 64
@@ -598,11 +608,8 @@ class NixHistoryTests(unittest.TestCase):
         def unhashed_driver(snapshot, suite):
             for record in validation(snapshot, "candidate.generate"):
                 del record["command_files_sha256"][record["command"][5]]
-        pair, _ = completion(interpreter)
-        self.assertEqual(pair["status"], "suppressed")
-        self.assertTrue(any("Fixed harness" in reason and "validation" in reason for reason in pair["reasons"]),
-                        pair["reasons"])
         for mutate, message in (
+                (interpreter, "The validation program is not the Python interpreter its capture host records."),
                 (unhashed, "The validation command lacks its actual executable content hash."),
                 (driver, "Validation command content differs from its Nix executable receipt."),
                 (unhashed_driver, "The validation command lacks the content hash of a Nix-built executable it names.")):
@@ -612,6 +619,89 @@ class NixHistoryTests(unittest.TestCase):
                 self.assertTrue(any("fail verification against their Nix receipts" in reason
                                     and "candidate: " in reason and message in reason
                                     for reason in pair["reasons"]), pair["reasons"])
+
+        # Both variants declare `{python}` but identically execute something the
+        # capture's host evidence contradicts or does not record.
+        def replaced(path, digest):
+            def change(snapshot, suite):
+                for record in snapshot["records"]:
+                    if record["phase"] == "validation":
+                        record["command"][0] = path
+                        del record["command_files_sha256"][RUNNER_PYTHON]
+                        record["command_files_sha256"][path] = digest
+            return change
+        def unrecorded(key):
+            return lambda snapshot, suite: snapshot["host"].pop(key)
+        replacement = "/nix/store/replacement-python/bin/python3"
+        for name, mutate in (("binary", replaced(replacement, "6" * 64)),
+                             ("path", replaced(replacement, RUNNER_PYTHON_SHA256)),
+                             ("content", replaced(RUNNER_PYTHON, "6" * 64)),
+                             ("unrecorded path", unrecorded("python_executable")),
+                             ("unrecorded content", unrecorded("python_sha256"))):
+            with self.subTest(interpreter=name):
+                pair, history = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                message = "The validation program is not the Python interpreter its capture host records."
+                self.assertEqual(history["evidence"]["executable_verification"], [message])
+                for side in ("baseline: ", "candidate: "):
+                    self.assertTrue(any(side + message in reason for reason in pair["reasons"]), pair["reasons"])
+
+    def test_tools_supplied_by_another_task_are_verified_where_they_are_named(self):
+        # The runner expands `{tool:...}` from the bindings of every selected
+        # task, so a validator can name a helper that only another one declares.
+        def completion(argument="{}", *, hashed=True, declared=True, literal=False, digests=("6", "6")):
+            def shared(snapshot, suite):
+                variants = snapshot["provenance"]["nix_build"]["build"]["variants"]
+                for label, digit in zip(("parent", "candidate"), digests):
+                    helper = {"path": "/nix/store/" + digit * 8 + "-helper/bin/helper", "sha256": digit * 64}
+                    if declared:
+                        variants[label]["receipt"]["build"]["executables"]["helper"] = helper
+                    name = label + ".helper"
+                    suite["tools"][name] = {"kind": "executable", "version": "helper 1", **helper}
+                    snapshot["tools"][name] = {"kind": "executable", "tool_path": helper["path"], **helper}
+                    task = next(task for task in suite["tasks"] if task["id"] == label + ".generate")
+                    suite["tasks"].append({**copy.deepcopy(task), "id": label + ".assist", "case": "assist",
+                                           "tool_ids": [*task["tool_ids"], name]})
+                    variants[label]["original_task_variants"]["assist"] = "native"
+                    named = helper["path"] if literal else "{tool:" + name + "}"
+                    task["validation_command"] = [*task["argv"], argument.format(named)]
+                    for record in snapshot["records"]:
+                        if record["task"] == task["id"] and record["phase"] == "validation":
+                            record["command"].append(argument.format(helper["path"]))
+                            if hashed:
+                                record["command_files_sha256"][helper["path"]] = helper["sha256"]
+            analysis = analyze(self.capture(paired=True, change=shared), baseline="parent")
+            pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+            history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+            return pair, history
+        pair, history = completion()
+        self.assertEqual(pair["status"], "comparable", pair["reasons"])
+        self.assertEqual(history["reason"], "")
+        self.assertEqual(history["context"]["validation"][0]["command"][-1], "{tool:helper}")
+        unhashed = "The validation command lacks the content hash of a Nix-built executable it names."
+        unbound = "The validation command names a tool that is not bound to its Nix receipt."
+        for name, options, message in (
+                ("whole", {"hashed": False}, unhashed),
+                ("embedded", {"argument": "--reference={}", "hashed": False}, unhashed),
+                ("placeholder only", {"argument": "--reference@{}", "hashed": False}, unhashed),
+                ("expanded path", {"argument": "--reference={}", "hashed": False, "literal": True}, unhashed),
+                ("undeclared", {"declared": False}, unbound),
+                ("undeclared and unhashed", {"argument": "--reference={}", "hashed": False, "declared": False}, unbound)):
+            with self.subTest(helper=name):
+                pair, history = completion(**options)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertIn(message, history["evidence"]["executable_verification"])
+                for side in ("baseline: ", "candidate: "):
+                    self.assertTrue(any(side in reason and message in reason.split(side, 1)[1]
+                                        for reason in pair["reasons"]), pair["reasons"])
+        # A helper outside the compiled adapter stays fixed between revisions.
+        pair, history = completion(digests=("6", "8"))
+        self.assertEqual(history["evidence"]["executable_verification"], [])
+        self.assertEqual(pair["status"], "suppressed")
+        self.assertTrue(any("Fixed harness" in reason and "fixed_executables" in reason
+                            for reason in pair["reasons"]), pair["reasons"])
 
     def test_tools_undeclared_by_a_receipt_without_executables_stay_in_the_fixed_harness(self):
         def undeclared(snapshot, suite):

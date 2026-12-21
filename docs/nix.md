@@ -123,9 +123,11 @@ fails closed instead of being paired, as does any such pair in which either side
 measured or validated with an executable whose content differs from (or lacks
 evidence against) its Nix receipt. That includes a measurement or validation
 record without its command file digests, a missing digest for any Nix-built
-executable its command names, and, when the receipt declares executables, a tool
-binding or program that is not one of them (such as both variants repinned to
-one replacement binary). A command argument with a single `{suite_dir}/...`
+executable its command names (including a `{tool:...}` that only another task
+declares), a `{python}` program whose path or digest is not the interpreter the
+capture's `host` records, and, when the receipt declares executables, a tool
+binding, `{tool:...}` reference or program that is not one of them (such as both
+variants repinned to one replacement binary). A command argument with a single `{suite_dir}/...`
 reference, whole or after a prefix such as `--config=`, names its complete
 remainder, so packaged filenames may contain spaces.
 When a package contains several implementation variants, select matching original
