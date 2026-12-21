@@ -1,8 +1,8 @@
 # Idenso tensor reduction of GammaLoop numerators
 
 Benchmark `idenso-tensor-reduction` (family `tensor-contraction`) measures
-GammaLoop's `crates/idenso` on frozen GammaLoop workflow numerators and on one
-synthetic BMHV numerator. Each case admits a saved expression as a typed
+GammaLoop's `crates/idenso` on frozen GammaLoop workflow numerators and on
+synthetic BMHV numerators. Each case admits a saved expression as a typed
 `SymbolicTensor<PartialStructure>` and applies one public Idenso operation:
 
 | Case | Fixture | Idenso call | Timed iterations |
@@ -18,6 +18,8 @@ synthetic BMHV numerator. Each case admits a saved expression as a typed
 | `ladder-canonize` | massive fermion ladder | `canonize()` | 20 |
 | `bmhv-words-gamma` | synthetic BMHV separate Dirac words (16 terms) | `simplify_algebra` with default Dirac settings in `GammaScheme::Bmhv` (cold) | 1 |
 | `bmhv-words-gamma-warm` | synthetic BMHV separate Dirac words | as `bmhv-words-gamma` (warm) | 3 |
+| `bmhv-settled-simplify` | synthetic BMHV settled summands (205 terms) | `simplify_algebra` with default Dirac settings in `GammaScheme::Bmhv` and `epsilon: true` | 10 |
+| `bmhv-settled-projection` | synthetic BMHV settled summands (324 terms) | `BmhvSpaces::physical_projection` | 10 |
 
 The fixtures and their provenance are listed in
 [fixtures/ATTRIBUTION.md](fixtures/ATTRIBUTION.md). Default Dirac
@@ -26,7 +28,7 @@ run exceeded three minutes and 17 GB of memory without finishing.
 
 ## BMHV separate Dirac words
 
-The `bmhv-*` cases target canonicalized BMHV Dirac word memoization (GammaLoop
+The `bmhv-words-*` cases target canonicalized BMHV Dirac word memoization (GammaLoop
 PR #452): reconstructing closed loops and open lines from separate
 explicit-spinor matrices, evaluating each distinct word once per call and
 sharing words across calls through a bounded process-wide memo keyed on
@@ -53,12 +55,50 @@ is not recorded, so leave it unset when measuring.
 
 Revisions may group equal scalar coefficients differently
 (`dh*(2*A-2*B)-4*A+4*B` on `main`, `(2*dh-4)*A+(4-2*dh)*B` on PR #452), which
-`canonize` keeps apart. The `bmhv-*` witness is therefore the canonical form of
+`canonize` keeps apart. The `bmhv-words-*` witness is therefore the canonical form of
 the fully expanded output (`expand`, re-admitted with `infer`, then
 `canonize`), under the contract `idenso-bmhv-expanded-canonical-reduction-v1`.
 It is still exact: an expanded polynomial in canonical dummy labels. The same
 fixture's closed loops are the natural input for PR #452's
 `SymbolicTensor::evaluate_closed_traces` once that API is on `main`.
+
+## BMHV settled top-level summands
+
+The `bmhv-settled-*` cases target caching of settled BMHV top-level summands
+across tensor passes (GammaLoop PR #456): in a large flat sum most summands are
+already fixed points of every BMHV tensor pass, while a few active products
+need one pass per independent contraction, so every pass revisits the settled
+summands. The fixtures are written by
+[fixtures/generate_bmhv_settled_summands.py](fixtures/generate_bmhv_settled_summands.py)
+(Python standard library), a transcription of the `bmhv-settled-summands`
+workload of PR #456's `benchmarks/performance/idenso_sample.rs` in the driver's
+namespace; the parsed fixtures equal the atoms that workload builds. All
+summands share the free full indices `mu` and `nu`. A settled summand is a
+distinct weight `(2i+1) c_b...` times three barred invariants `g(p_a, p_b)` of
+the compact vectors `p0`..`p5`, sometimes two hatted invariants, and the free
+full metric or two full vectors on `mu`, `nu`. The weighted active products are
+products of 12 and 6 closed cycles `Π(a, x) Π(a, y) g(x, y)` of full-index
+embeddings, the Levi-Civita tensor `epsilon(mu, nu, p0, p1)`, two subspace
+vectors embedded on `mu` and `nu` and (simplify only) `tr[gamma^mu gamma^nu]`.
+
+- `bmhv-settled-simplify` (`bmhv-settled-simplify.expr`, 200 settled summands,
+  hatted invariants on every second one, five active products with barred and
+  hatted cycles) applies `simplify_algebra` with
+  `GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(spaces))` and
+  `epsilon: true`; the result must report `ReductionStatus::Complete` (checked
+  inside the clock, as in the PR's workload).
+- `bmhv-settled-projection` (`bmhv-settled-projection.expr`, 320 settled
+  summands, hatted invariants on every eighth one, four active products with
+  barred cycles only) applies `BmhvSpaces::physical_projection`, which drops
+  the hatted invariants and maps the full interface slots `mink(d, mu)`,
+  `mink(d, nu)` to the native `mink(4, mu)`, `mink(4, nu)`. This is the only
+  case whose output interface differs from its input interface; the projected
+  slots are part of its witness.
+
+Both use `BmhvSpaces::new(d, dh)` with `idenso_tensor_reduction::d` and `::dh`,
+run the untimed reference reduction before the timed ones (as the PR's untimed
+warmup does), and use the expanded canonical witness of the `bmhv-*` cases under
+the contract `idenso-bmhv-settled-expanded-canonical-reduction-v1`.
 
 ## Clocks and correctness
 
@@ -82,18 +122,23 @@ and every index namespace are part of the witness. Every timed output must be
 identical to the reference output (expression and typed ordered slots); an output
 that is not is canonized and must equal the reference canonical form exactly
 (`canonical_fallbacks` counts those; the BMHV reduction relabels its dummies
-from call to call, so every `bmhv-*` timed output takes this path). GammaLoop
+from call to call, so every `bmhv-words-*` and `bmhv-settled-simplify` timed
+output takes this path). GammaLoop
 `main` (`8cbb1f275d1e`, which merged PR #457) and PR #452 (`9896075dd506`)
 produce identical witnesses for every case, as `main` at `b214f5683ab3` and the
 PR #457 head (`9a2027315b32`) did for the GammaLoop cases, so their timings form
-correctness-qualified pairs. A revision that changes any canonical result fails
+correctness-qualified pairs. For the `bmhv-settled-*` cases, `main`
+(`8cbb1f275d1e`), PR #452 (`3a111ba7cc99`) and PR #456 (`ba7a8bc6d36c`) produce
+identical witnesses, and `main` and PR #452 also agree on every other case. A revision that changes any canonical result fails
 validation rather than producing a ratio.
 
-The driver uses only public Idenso APIs shared by `main`, PR #457 and PR #452:
-`SymbolicTensor::infer`, `contract`, `simplify_algebra`, `canonize`,
-`BmhvSpaces::new`, `GammaScheme::Bmhv`, `GammaSimplifySettings::with_scheme`,
-`representations::initialize`, `SPENSO_TAG.rank_one_tensor_symbol` and
-`SPENSO_TAG.index`. It rejects unknown cases, a fixture with the wrong SHA-256
+The driver uses only public Idenso APIs shared by `main`, PR #457, PR #452 and
+PR #456: `SymbolicTensor::infer`, `contract`, `simplify_algebra`,
+`reduction_status`, `canonize`, `BmhvSpaces::new`,
+`BmhvSpaces::physical_projection`, `GammaScheme::Bmhv`,
+`GammaSimplifySettings::with_scheme`, `AlgebraSettings::epsilon`,
+`ReductionStatus`, `representations::initialize`,
+`SPENSO_TAG.rank_one_tensor_symbol` and `SPENSO_TAG.index`. It rejects unknown cases, a fixture with the wrong SHA-256
 and invalid iteration counts before any clock; Nix assembly checks this on the
 built executable.
 

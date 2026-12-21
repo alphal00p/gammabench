@@ -53,3 +53,32 @@ follows the separate-matrix words of GammaLoop PR #452's
 `crates/idenso/src/dirac/bmhv/tests/word_memo.rs`
 (`9896075dd506cf5c18564538c6df7126cbf9d0e2`); no code or expression was
 copied from it.
+
+## Synthetic BMHV settled-summand fixtures
+
+| Fixture | Generator mode | Top-level terms | SHA-256 |
+| --- | --- | --- | --- |
+| `bmhv-settled-simplify.expr` | `simplify` | 205 | `87c2650a0d59ba98fe262475c6523fd65ac1c9e8f7905672cb2189594e435fb5` |
+| `bmhv-settled-projection.expr` | `projection` | 324 | `9d164fff0bb6e2009d622d5422c3263415f7d07750c4a69f24076ad895998b14` |
+
+These are not GammaLoop files. They were written for this suite by
+[generate_bmhv_settled_summands.py](generate_bmhv_settled_summands.py) (Python
+standard library; `python generate_bmhv_settled_summands.py simplify` and
+`... projection` reproduce them byte for byte) and are released with
+Gammabench under its MIT licence. Each is a flat BMHV sum, in the driver's own
+namespace `idenso_tensor_reduction::` (no rewrite), of many settled summands
+(weighted products of barred and hatted invariants of compact vectors
+`p0`..`p5` with the free full metric or two full vectors on `mu` and `nu`) and
+a few weighted active products (closed embedding cycles, a Levi-Civita tensor,
+embedded subspace vectors and, for `simplify`, the trace `tr[gamma^mu gamma^nu]`).
+
+The generator transcribes the `bmhv-settled-summands` case (`SettledSummands`)
+of `benchmarks/performance/idenso_sample.rs` on GammaLoop PR #456
+(`perf/idenso-bmhv-settled-summand-cache`, commit
+`6fde9611c2cc1b17de761f78443ba7fe072ab3f1`, "ci(performance): add an
+extensible idenso gate for settled BMHV summands"). It reproduces those inputs
+as text, with GammaLoop's namespace `idenso_sample::` replaced by
+`idenso_tensor_reduction::`. Before committing, both fixtures were parsed by
+this driver and compared with the atoms that `SettledSummands::simplify_input`
+and `projection_input` build in that namespace at GammaLoop `main`
+`8cbb1f275d1ed9011bd37790292e0671e9b6c332`: they are equal.

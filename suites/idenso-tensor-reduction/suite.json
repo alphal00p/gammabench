@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "idenso-tensor-reduction",
-  "description": "Idenso tensor contraction, Dirac/colour algebra and canonicalization on frozen GammaLoop workflow numerators (GL16 aa->aa two-loop, its odd-trace term, the D11 temporal chain, the projected FK0032 numerator and the massive fermion ladder), plus BMHV Dirac simplification of a synthetic fermion-loop x open-line numerator of separate explicit-spinor matrices whose summands repeat two Dirac word templates. Each case admits the parsed expression as a typed SymbolicTensor and applies one public Idenso operation; the canonical output must match the recorded witness exactly. Built from GammaLoop's crates/idenso at the flake input gammaloop-idenso, so revisions such as PR #457 (hygienic dummy scopes) and PR #452 (BMHV Dirac word memoization) compare with the same driver.",
+  "description": "Idenso tensor contraction, Dirac/colour algebra and canonicalization on frozen GammaLoop workflow numerators (GL16 aa->aa two-loop, its odd-trace term, the D11 temporal chain, the projected FK0032 numerator and the massive fermion ladder), plus BMHV Dirac simplification of a synthetic fermion-loop x open-line numerator of separate explicit-spinor matrices whose summands repeat two Dirac word templates, and BMHV simplification (with epsilon) and physical projection of synthetic sums of many settled summands and a few active multi-pass products. Each case admits the parsed expression as a typed SymbolicTensor and applies one public Idenso operation; the canonical output must match the recorded witness exactly. Built from GammaLoop's crates/idenso at the flake input gammaloop-idenso, so revisions such as PR #457 (hygienic dummy scopes) PR #452 (BMHV Dirac word memoization) and PR #456 (settled BMHV summand caching) compare with the same driver.",
   "contracts": {
     "idenso-canonical-reduction-v1": {
       "description": "Admit a frozen GammaLoop workflow expression with SymbolicTensor<PartialStructure>::infer and apply the case's Idenso operation. The result's Idenso canonical form (canonize), printed as Symbolica's symbol-order-independent canonical string, its SHA-256, its top-level term count and its ordered logical slots (each the namespace-qualified Symbolica canonical string of its slot atom rep(dim, index)) must equal the recorded witness exactly. Every timed output must be identical to the untimed reference output or have its canonical form.",
@@ -42,6 +42,26 @@
         "Printing RESULT",
         "Generation of the synthetic fixture"
       ]
+    },
+    "idenso-bmhv-settled-expanded-canonical-reduction-v1": {
+      "description": "Admit a synthetic BMHV sum of many settled top-level summands (fixed points of every tensor pass) and a few weighted active products that need several passes, all on the free full indices mu and nu, with SymbolicTensor<PartialStructure>::infer, and apply one BMHV operation in the spaces BmhvSpaces::new(d, dh): simplify_algebra with default Dirac settings in GammaScheme::Bmhv and epsilon simplification enabled, whose result must report ReductionStatus::Complete, or BmhvSpaces::physical_projection, which maps the full and barred interface slots to the native mink(4). The witness is Idenso's canonical form (canonize) of the fully expanded output, re-admitted with infer, so it is independent of how equal scalar coefficients are grouped: its symbol-order-independent canonical string's SHA-256, top-level term count and ordered logical slots (for the projection, the projected native slots) must equal the recorded witness exactly. The untimed reference reduction runs before the timed reductions (reference_reduction before-timed), as the warmup of GammaLoop PR #456's idenso_sample bmhv-settled-summands case does. Every timed output must be identical to the reference output or have its expanded canonical form.",
+      "included": [
+        "SymbolicTensor<PartialStructure>::infer of a fresh copy of the parsed atom (typed admission, index and dummy-scope inference)",
+        "The case's BMHV operation on the admitted tensor: simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(spaces))), epsilon: true, ..Default::default() }) followed by its reduction_status() check, or spaces.physical_projection(&tensor), including any settled-summand caching the measured revision performs",
+        "Allocation and destruction of temporaries inside those calls; the admitted and reduced tensors are retained"
+      ],
+      "excluded": [
+        "Process startup, argument checks, fixture reading and its SHA-256 check",
+        "representations::initialize, registration of the momentum, compact-vector and index symbols and BmhvSpaces::new",
+        "Symbolica parsing of the fixture",
+        "Cloning the parsed atom before each timed iteration",
+        "One untimed reference reduction per process, before the timed reductions, that supplies the witness",
+        "Validation of every timed output: exact comparison of its expression and ordered slots with the reference output, and only on a mismatch its expansion, re-admission, canonize and comparison with the reference expanded canonical form",
+        "Expansion, re-admission and canonize of the reference output, canonical-string printing and hashing",
+        "Dropping the admitted and reduced tensors",
+        "Printing RESULT",
+        "Generation of the synthetic fixtures"
+      ]
     }
   },
   "metrics": {
@@ -68,7 +88,7 @@
     "driver": {
       "kind": "executable",
       "path": "./idenso-tensor-reduction",
-      "version": "gammabench-idenso-tensor-reduction driver 2",
+      "version": "gammabench-idenso-tensor-reduction driver 3",
       "version_command": [
         "{tool}",
         "--version"
@@ -575,6 +595,98 @@
         "bmhv-separate-dirac-words.expr",
         "3"
       ]
+    },
+    {
+      "id": "bmhv-settled-simplify",
+      "case": "bmhv-settled-simplify",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma-bmhv-epsilon",
+      "contract": "idenso-bmhv-settled-expanded-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/bmhv-settled-simplify.expr"
+      },
+      "expected": {
+        "case": "bmhv-settled-simplify",
+        "operation": "simplify-algebra-gamma-bmhv-epsilon",
+        "reference_reduction": "before-timed",
+        "witness": "canonize-expanded",
+        "fixture": "bmhv-settled-simplify.expr",
+        "fixture_sha256": "87c2650a0d59ba98fe262475c6523fd65ac1c9e8f7905672cb2189594e435fb5",
+        "iterations": 10,
+        "input_terms": 205,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::mu)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::nu)"
+        ],
+        "canonical_terms": 206,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::mu)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::nu)"
+        ],
+        "canonical_sha256": "17951a408837aed726c9d5bb38ca32c7f8193da7060d0db19818eb80a85d8ff2",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "bmhv-settled-simplify",
+        "bmhv-settled-simplify.expr",
+        "10"
+      ]
+    },
+    {
+      "id": "bmhv-settled-projection",
+      "case": "bmhv-settled-projection",
+      "engine": "idenso",
+      "variant": "bmhv-physical-projection",
+      "contract": "idenso-bmhv-settled-expanded-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/bmhv-settled-projection.expr"
+      },
+      "expected": {
+        "case": "bmhv-settled-projection",
+        "operation": "bmhv-physical-projection",
+        "reference_reduction": "before-timed",
+        "witness": "canonize-expanded",
+        "fixture": "bmhv-settled-projection.expr",
+        "fixture_sha256": "9d164fff0bb6e2009d622d5422c3263415f7d07750c4a69f24076ad895998b14",
+        "iterations": 10,
+        "input_terms": 324,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::mu)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(idenso_tensor_reduction::{}::d,idenso_tensor_reduction::{}::nu)"
+        ],
+        "canonical_terms": 284,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::mink(4,idenso_tensor_reduction::{}::mu)",
+          "spenso::{spenso::representation,spenso::self_dual}::mink(4,idenso_tensor_reduction::{}::nu)"
+        ],
+        "canonical_sha256": "dc661609bf0a1e12954f17ea7e479601b15f049bc017d54451e2f1b05a1504c9",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "bmhv-settled-projection",
+        "bmhv-settled-projection.expr",
+        "10"
+      ]
     }
   ],
   "metadata": {
@@ -735,6 +847,26 @@
         "x.idenso.input_terms": 16,
         "x.idenso.canonical_terms": 944,
         "x.idenso.timed_iterations": 3,
+        "x.idenso.reference_reduction": "before-timed"
+      },
+      "bmhv-settled-simplify": {
+        "operation": "symbolic-simplification",
+        "problem.id": "synthetic-bmhv-settled-summands-simplify",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(BmhvSpaces::new(d, dh)))), epsilon: true, ..Default::default() })",
+        "x.idenso.fixture": "bmhv-settled-simplify.expr",
+        "x.idenso.input_terms": 205,
+        "x.idenso.canonical_terms": 206,
+        "x.idenso.timed_iterations": 10,
+        "x.idenso.reference_reduction": "before-timed"
+      },
+      "bmhv-settled-projection": {
+        "operation": "symbolic-simplification",
+        "problem.id": "synthetic-bmhv-settled-summands-projection",
+        "x.idenso.call": "BmhvSpaces::new(d, dh).physical_projection(&tensor)",
+        "x.idenso.fixture": "bmhv-settled-projection.expr",
+        "x.idenso.input_terms": 324,
+        "x.idenso.canonical_terms": 284,
+        "x.idenso.timed_iterations": 10,
         "x.idenso.reference_reduction": "before-timed"
       }
     }

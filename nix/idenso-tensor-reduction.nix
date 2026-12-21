@@ -103,6 +103,8 @@ let
     "fk0032-projected.expr"
     "massive-fermion-ladder.expr"
     "bmhv-separate-dirac-words.expr"
+    "bmhv-settled-simplify.expr"
+    "bmhv-settled-projection.expr"
   ];
 in
 mkBenchmark {
