@@ -380,6 +380,116 @@ class NixHistoryTests(unittest.TestCase):
                 # The fixed harness itself is unchanged: only the gate rejects it.
                 self.assertFalse(any("Fixed harness" in reason for reason in pair["reasons"]), pair["reasons"])
 
+    def test_packaged_revisions_with_missing_executable_evidence_fail_closed(self):
+        def completion(change=None):
+            analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
+            return next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        def records(snapshot, task, phase):
+            return [record for record in snapshot["records"] if record["task"] == task and record["phase"] == phase]
+        def validator_only(snapshot, suite):
+            # The candidate's built driver digest is dropped from its
+            # validation evidence while the validator script's is retained.
+            for task in suite["tasks"]:
+                task["validation_command"] = task["argv"] + ["{suite_dir}/validate.py"]
+            for record in snapshot["records"]:
+                if record["phase"] == "validation":
+                    record["command"].append("/tmp/package/validate.py")
+                    record["command_files_sha256"]["/tmp/package/validate.py"] = "7" * 64
+            for record in records(snapshot, "candidate.generate", "validation"):
+                del record["command_files_sha256"][record["command"][0]]
+        def validator_named(snapshot, suite):
+            # The built driver is named only as an argument of the validator.
+            for task in suite["tasks"]:
+                task["validation_command"] = (task["argv"] + ["--reference", task["argv"][0]])
+            for record in snapshot["records"]:
+                if record["phase"] == "validation":
+                    record["command"] += ["--reference", record["command"][0]]
+            for record in records(snapshot, "candidate.generate", "validation"):
+                # The program digest is retained under another spelling only.
+                record["command_files_sha256"] = {"/tmp/package/validate.py": "7" * 64}
+        def validation_map(snapshot, suite):
+            for record in records(snapshot, "parent.generate", "validation"):
+                del record["command_files_sha256"]
+        def validation_invalid(snapshot, suite):
+            for record in records(snapshot, "candidate.generate", "validation"):
+                record["command_files_sha256"] = "unavailable"
+        def measurement_map(snapshot, suite):
+            # One candidate repeat lacks its entire file content evidence,
+            # while the other repeats still establish an unchanged harness.
+            del records(snapshot, "candidate.generate", "measure")[0]["command_files_sha256"]
+        def measurement_invalid(snapshot, suite):
+            records(snapshot, "parent.generate", "measure")[-1]["command_files_sha256"] = ["unavailable"]
+        def measurement_empty(snapshot, suite):
+            records(snapshot, "candidate.generate", "measure")[1]["command_files_sha256"] = {}
+        for mutate, side, message in (
+                (validator_only, "candidate", "The validation command lacks its actual executable content hash."),
+                (validator_only, "candidate",
+                 "The validation command lacks the content hash of a Nix-built executable it names."),
+                (validator_named, "candidate",
+                 "The validation command lacks the content hash of a Nix-built executable it names."),
+                (validation_map, "baseline", "A validation command lacks its executed command or file content evidence."),
+                (validation_invalid, "candidate",
+                 "A validation command lacks its executed command or file content evidence."),
+                (measurement_map, "candidate", "A measured command lacks its executed command or file content evidence."),
+                (measurement_invalid, "baseline",
+                 "A measured command lacks its executed command or file content evidence."),
+                (measurement_empty, "candidate", "The measured command lacks its actual executable content hash.")):
+            with self.subTest(change=mutate.__name__, message=message):
+                pair = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                    and side + ": " in reason and message in reason.split(side + ": ", 1)[1]
+                                    for reason in pair["reasons"]), pair["reasons"])
+        # Identical validator evidence that retains every built digest pairs.
+        def complete(snapshot, suite):
+            for task in suite["tasks"]:
+                task["validation_command"] = task["argv"] + ["{suite_dir}/validate.py"]
+            for record in snapshot["records"]:
+                if record["phase"] == "validation":
+                    record["command"].append("/tmp/package/validate.py")
+                    record["command_files_sha256"]["/tmp/package/validate.py"] = "7" * 64
+        self.assertEqual(completion(complete)["status"], "comparable", completion(complete)["reasons"])
+
+    def test_packaged_revisions_repinned_to_one_replacement_binary_fail_closed(self):
+        def repinned(snapshot, suite):
+            # Both variants run the same replacement binary while retaining
+            # their original receipts, so their actual file hashes agree.
+            replacement = {"path": "/nix/store/replacement-driver/bin/driver", "sha256": "6" * 64}
+            for name in list(snapshot["tools"]):
+                original = snapshot["tools"][name]["tool_path"]
+                snapshot["tools"][name].update(replacement, tool_path=replacement["path"])
+                suite["tools"][name].update(replacement)
+                for record in snapshot["records"]:
+                    if record["command"][0] == original:
+                        record["command"][0] = replacement["path"]
+                        record["command_files_sha256"] = {replacement["path"]: replacement["sha256"]}
+        analysis = analyze(self.capture(paired=True, change=repinned), baseline="parent")
+        pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        self.assertEqual(pair["status"], "suppressed")
+        self.assertEqual(pair["pairs"], [])
+        for side in ("baseline", "candidate"):
+            self.assertTrue(any("fail verification against their Nix receipts" in reason
+                                and side + ": A task executable binding does not match its Nix receipt executable."
+                                in reason for reason in pair["reasons"]), pair["reasons"])
+        # The fixed harness of the replacement binary itself is identical.
+        self.assertFalse(any("Fixed harness" in reason for reason in pair["reasons"]), pair["reasons"])
+        history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+        self.assertIn("A task executable binding does not match its Nix receipt executable.",
+                      history["evidence"]["executable_verification"])
+
+    def test_tools_undeclared_by_a_receipt_without_executables_stay_in_the_fixed_harness(self):
+        def undeclared(snapshot, suite):
+            for variant in snapshot["provenance"]["nix_build"]["build"]["variants"].values():
+                del variant["receipt"]["build"]["executables"]
+        analysis = analyze(self.capture(paired=True, change=undeclared), baseline="parent")
+        history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+        self.assertEqual(history["evidence"]["executable_verification"], [])
+        self.assertIn("Measured executable bindings do not match the retained Nix receipt.", history["reason"])
+        self.assertEqual(history["context"]["runtime"][0]["command_files"],
+                         {"{tool:driver}": history["evidence"]["runtime_records"][0]["command_files_sha256"][
+                             history["evidence"]["runtime_records"][0]["command"][0]]})
+
     def test_fixed_sources_build_harness_metric_and_actual_runtime_changes_split(self):
         reference = self.first(self.capture())["history"]["context"]
         def dependency(snap, suite):

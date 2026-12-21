@@ -15,10 +15,11 @@ from .schema import IDENTIFIER, SHA256, SchemaError, validate_suite
 from .snapshot import sha256, write_json
 
 BINDING = re.compile(r"\{(tool|source):([A-Za-z0-9_.-]+)\}")
-# A `{suite_dir}` reference embedded in a larger value. Any number of
-# separators may follow `{suite_dir}` or join components; the captured
-# reference is normalized (and checked for escapes) by _package_file. Whole
-# argv tokens use their complete remainder instead (see _suite_files).
+# A `{suite_dir}` reference embedded in a larger environment value. Any number
+# of separators may follow `{suite_dir}` or join components; the captured
+# reference is normalized (and checked for escapes) by _package_file. Argv
+# tokens with a single reference use their complete remainder instead (see
+# _suite_files).
 SUITE_FILE = re.compile(r"\{suite_dir\}/+([A-Za-z0-9_.+-]+(?:/+[A-Za-z0-9_.+-]+)*)")
 # Revision variants differ only in their measured sources and built tools.
 DECLARATION = ("tool_ids", "inputs", "workload_inputs", "argv", "validation_command", "environment",
@@ -57,17 +58,21 @@ def _harness(task: dict, root: Path, files: dict[str, str]) -> dict:
 def _suite_files(value, *, whole: bool) -> list[str]:
     """`{suite_dir}/...` references in declared argv tokens or environment values.
 
-    An argv token that is one `{suite_dir}/...` path names the complete token
-    remainder, which may contain spaces or other non-identifier characters.
-    References embedded in larger values (search paths, `--flag=` options)
-    stop at the first character outside a conservative filename alphabet.
+    An argv token is one unquoted argument, so a single `{suite_dir}/...`
+    reference in it, whether the whole token or embedded after a prefix such
+    as `--config=`, names the complete token remainder, which may contain
+    spaces or other non-identifier characters. Tokens with several references
+    or other placeholders after it, and environment values (search paths),
+    stop each reference at the first character outside a conservative
+    filename alphabet.
     """
     names = []
     for text in (value.values() if isinstance(value, dict) else value or []):
         if not isinstance(text, str):
             continue
-        remainder = text[len("{suite_dir}"):].lstrip("/") if text.startswith("{suite_dir}/") else None
-        if whole and remainder and "{" not in remainder:
+        _, found, remainder = text.partition("{suite_dir}/")
+        remainder = remainder.lstrip("/")
+        if whole and found and remainder and "{" not in remainder:
             names.append(remainder)
         else:
             names += SUITE_FILE.findall(text)

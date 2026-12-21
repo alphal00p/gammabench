@@ -155,6 +155,24 @@ class VariantTests(unittest.TestCase):
         with self.assertRaisesRegex(SchemaError, 'escapes its package'):
             variants._harness({'argv': ['{tool:python}', '{suite_dir}/my dir/../../x.py']}, root, files)
 
+    def test_embedded_suite_dir_references_keep_their_token_remainder(self):
+        root = self.root / 'package'
+        files = {'my config.json': '1' * 64, 'my': '2' * 64, 'lib/a.py': '3' * 64, 'lib/b.py': '4' * 64}
+        for token in ('--config={suite_dir}/my config.json', '--config={suite_dir}//my config.json',
+                      '-c{suite_dir}/my config.json'):
+            with self.subTest(token=token):
+                for key in ('argv', 'validation_command'):
+                    task = {'argv': ['{tool:python}'], key: ['{tool:python}', token]}
+                    self.assertEqual(variants._harness(task, root, files)['files'], {'my config.json': '1' * 64})
+        # Several references in one token, and environment search paths, keep
+        # the conservative pattern.
+        task = {'argv': ['{tool:python}', '--path={suite_dir}/lib/a.py:{suite_dir}/lib/b.py'],
+                'environment': {'CONFIG': '{suite_dir}/my config.json'}}
+        self.assertEqual(variants._harness(task, root, files)['files'],
+                         {'lib/a.py': '3' * 64, 'lib/b.py': '4' * 64, 'my': '2' * 64})
+        with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+            variants._harness({'argv': ['{tool:python}', '--config={suite_dir}/my dir/../../x.json']}, root, files)
+
     def test_all_variant_unsupported_and_censored_records_remain_visible(self):
         for label in self.packages:
             self.change(label, lambda suite: suite.update(

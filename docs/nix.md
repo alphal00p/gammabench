@@ -121,8 +121,13 @@ of an assembled suite whose task-to-receipt mapping (`original_task_variants`)
 or history context is missing, or whose revision harness evidence is incomplete,
 fails closed instead of being paired, as does any such pair in which either side
 measured or validated with an executable whose content differs from (or lacks
-evidence against) its Nix receipt. Whole `{suite_dir}/...` command arguments
-name their complete remainder, so packaged filenames may contain spaces.
+evidence against) its Nix receipt. That includes a measurement or validation
+record without its command file digests, a missing digest for any Nix-built
+executable its command names, and, when the receipt declares executables, a tool
+binding or program that is not one of them (such as both variants repinned to
+one replacement binary). A command argument with a single `{suite_dir}/...`
+reference, whole or after a prefix such as `--config=`, names its complete
+remainder, so packaged filenames may contain spaces.
 When a package contains several implementation variants, select matching original
 tasks with repeatable `--task` options, such as `--task sort-unstable`. Revision
 labels must not collapse different algorithms into the same comparison column.
