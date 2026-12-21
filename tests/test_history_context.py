@@ -2,6 +2,7 @@
 import copy
 import unittest
 
+from gammabench import history_context
 from gammabench.report import analyze
 from gammabench.snapshot import load
 import test_report as report_fixtures
@@ -179,6 +180,60 @@ class NixHistoryTests(unittest.TestCase):
         self.assertEqual(runtime[0]["command"][-3:], ["-s", "{workdir}/state", "{workdir}/card.toml"])
         self.assertEqual(runtime[0]["command_files"], {"{workdir}/card.toml": "6" * 64})
 
+    def test_workdir_paths_normalize_inside_search_paths_and_options(self):
+        task = {"id": "generate", "inputs": {}, "tool_ids": []}
+        record = {"phase": "measure", "repeat": 3, "inputs_sha256": {}}
+        work = "/tmp/.capture.unsealed-x1y2/tasks/generate/measure-0003/work"
+        for value, expected in (
+                ("/opt/tools:" + work + "/bin", "/opt/tools:{workdir}/bin"),
+                ("--state=" + work + "/state", "--state={workdir}/state"),
+                (work, "{workdir}"),
+                (work + "/state:" + work + "/cache", "{workdir}/state:{workdir}/cache"),
+                # Other samples' and similarly named directories are left alone.
+                (work + "-old/state", work + "-old/state"),
+                ("/opt/tasks/generate/measure-0004/work", "/opt/tasks/generate/measure-0004/work")):
+            with self.subTest(value=value):
+                self.assertEqual(history_context._runtime_value(value, task, record, {}, "", ""), expected)
+
+    def test_workdir_search_paths_join_across_captures(self):
+        def search_path(snapshot, suite):
+            for task in suite["tasks"]:
+                task["environment"]["PATH"] = "/opt/tools:{workdir}/bin"
+                task["argv"].append("--state={workdir}/state")
+            for record in snapshot["records"]:
+                work = (f"/tmp/stage-{snapshot['id']}/tasks/{record['task']}/"
+                        f"{record['phase']}-{record['repeat']:04d}/work")
+                record["environment"]["PATH"] = "/opt/tools:" + work + "/bin"
+                record["command"].append("--state=" + work + "/state")
+        a = self.first(self.capture(change=search_path))["history"]
+        b = self.first(self.capture("b" * 40, change=search_path))["history"]
+        self.assertEqual(a["reason"], "")
+        self.assertEqual(a["context"], b["context"])
+        runtime = a["context"]["runtime"]
+        self.assertEqual(len(runtime), 1)
+        self.assertEqual(runtime[0]["environment"]["PATH"], "/opt/tools:{workdir}/bin")
+        self.assertEqual(runtime[0]["command"][-1], "--state={workdir}/state")
+
+    def test_executed_validator_files_are_part_of_the_history_context(self):
+        def validator(digest):
+            def change(snapshot, suite):
+                for task in suite["tasks"]:
+                    task["validation_command"] = task["argv"] + ["{suite_dir}/validate.py"]
+                for record in snapshot["records"]:
+                    if record["phase"] == "validation":
+                        path = "/tmp/package-" + snapshot["id"] + "/validate.py"
+                        record["command"].append(path)
+                        record["command_files_sha256"][path] = digest
+            return change
+        a = self.first(self.capture(change=validator("7" * 64)))["history"]
+        b = self.first(self.capture("b" * 40, change=validator("7" * 64)))["history"]
+        c = self.first(self.capture("b" * 40, change=validator("8" * 64)))["history"]
+        self.assertEqual(a["reason"], "")
+        self.assertEqual(a["context"], b["context"])
+        self.assertNotEqual(a["context"], c["context"])
+        self.assertEqual(a["context"]["validation"][0]["command"][-1], "{suite_dir}/validate.py")
+        self.assertEqual(a["context"]["validation"][0]["command_files"], {"{suite_dir}/validate.py": "7" * 64})
+
     def test_revision_pairs_require_an_identical_fixed_harness(self):
         def completion(change=None):
             analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
@@ -194,8 +249,24 @@ class NixHistoryTests(unittest.TestCase):
         def profile(snapshot, suite):
             receipt = snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]["receipt"]
             receipt["build"]["profile"] = {"opt_level": 1, "lto": "thin"}
+        def renamed(snapshot, suite):
+            # A renamed original variant is still the same original task.
+            variant = snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]
+            variant["original_task_variants"]["generate"] = "native-v2"
+            variant["receipt"]["build"]["profile"] = {"opt_level": 1, "lto": "thin"}
+        def executed(snapshot, suite):
+            # The validator that ran changed while every receipt still agrees.
+            for record in snapshot["records"]:
+                if record["task"] == "candidate.generate" and record["phase"] == "validation":
+                    record["command"].append("/tmp/package/validate.py")
+                    record["command_files_sha256"]["/tmp/package/validate.py"] = "9" * 64
+            for record in snapshot["records"]:
+                if record["task"] == "parent.generate" and record["phase"] == "validation":
+                    record["command"].append("/tmp/package/validate.py")
+                    record["command_files_sha256"]["/tmp/package/validate.py"] = "8" * 64
         for mutate, field in ((flag, "declaration"), (validator, "comparison_context"),
-                              (threads, "declaration"), (profile, "build")):
+                              (threads, "declaration"), (profile, "build"),
+                              (renamed, "implementation"), (executed, "validation")):
             with self.subTest(change=mutate.__name__):
                 pair = completion(mutate)
                 self.assertEqual(pair["status"], "suppressed")

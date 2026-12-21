@@ -104,14 +104,18 @@ gammabench report snapshots/revision-pair --baseline baseline \
 The assembly keeps each version's files and build receipt, and the existing
 runner alternates their tasks within each measured round. Definitions with
 incompatible suite IDs, contracts or metrics are rejected, as are packages whose
-selected tasks declare different commands, validation commands, environments,
-witnesses or timeouts, or whose packaged files referenced by those commands
-(`{suite_dir}/...` drivers and validators) differ. Independent runs are
+selected tasks declare different original implementation variants, commands,
+validation commands, environments, witnesses or timeouts, or whose packaged files
+referenced by those commands (`{suite_dir}/...` drivers and validators, after
+path normalization; references escaping the package are rejected) differ.
+Independent runs are
 not automatically paired merely because their sample indices match. The reporter
 retains its existing correctness and pairing gates, and additionally suppresses a
 pair of revisions of one original task unless their projected history contexts
 share the same fixed harness: comparison context, build settings, fixed sources
-and helper executables, normalized task declaration and non-workload inputs.
+and helper executables, original implementation variant, normalized task
+declaration, non-workload inputs and the content of the validator files that
+actually ran (not only the digest the receipt declares).
 When a package contains several implementation variants, select matching original
 tasks with repeatable `--task` options, such as `--task sort-unstable`. Revision
 labels must not collapse different algorithms into the same comparison column.
@@ -177,7 +181,8 @@ an upstream-library example.
 
 Histories remove only the explicitly mapped changing source from fixed-dependency
 context and allow executables inside the declared compiled adapter output to vary.
-Per-sample work directories, and paths inside them, are recorded as `{workdir}`.
+Per-sample work directories, and paths inside them, are recorded as `{workdir}`,
+also inside search paths and `--option=` values.
 Fixed helper executables and all other inputs retain their identities. A verified
 build-receipt input may change with the source pin; a receipt-like filename alone
 receives no exemption. Workloads, metric scopes, contracts, accepted correctness

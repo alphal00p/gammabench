@@ -10,6 +10,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import re
 from urllib.parse import urlsplit, urlunsplit
 
 from .schema import REVISION, SHA256
@@ -103,20 +104,53 @@ def _declaration(value, label: str, package: str):
     return value
 
 
-def _runtime_value(value: str, task: dict, record: dict, bindings: dict, label: str, package: str) -> str:
+# Characters that end one path within a larger value (search paths, `--flag=`
+# options, lists); the random staging root itself never contains them.
+_DELIMITERS = ":=,; \t\n\"'"
+
+
+def _workdir_pattern(task: dict, record: dict) -> re.Pattern:
+    """Match exactly this sample's absolute work directory, wherever it occurs."""
+    work = f"/tasks/{task['id']}/{record['phase']}-{record['repeat']:04d}/work"
+    other = "[^" + re.escape(_DELIMITERS) + "]"
+    return re.compile("(?:^|(?<=[" + re.escape(_DELIMITERS) + "]))/" + other + "*?" + re.escape(work)
+                      + "(?=/|$|[" + re.escape(_DELIMITERS) + "])")
+
+
+def _suite_root(task: dict, record: dict) -> list[str]:
+    """The captured suite directory, from a `{suite_dir}/...` argument the command expanded."""
+    declared = task.get("validation_command", task["argv"]) if record.get("phase") == "validation" else task["argv"]
+    executed = record.get("command")
+    if not isinstance(declared, list) or not isinstance(executed, list) or len(declared) != len(executed):
+        return []
+    for template, value in zip(declared, executed):
+        if (isinstance(template, str) and isinstance(value, str) and template.startswith("{suite_dir}/")
+                and "{" not in template[len("{suite_dir}"):] and value.startswith("/")
+                and value.endswith(template[len("{suite_dir}"):])):
+            root = value[:len(value) - len(template) + len("{suite_dir}")]
+            if root:
+                # Command file digests are keyed by resolved paths.
+                return list(dict.fromkeys((root, str(Path(root).resolve()))))
+    return []
+
+
+def _runtime_value(value: str, task: dict, record: dict, bindings: dict, label: str, package: str,
+                   suite_roots: list[str] | tuple[str, ...] = ()) -> str:
     # Resolve only retained bindings. Random staging roots are normalized only
-    # when the complete value names this task's staged input/work directory.
+    # when the complete value names this task's staged input directory, or at
+    # path boundaries naming this sample's work directory.
     for name in task["inputs"]:
         suffix = "/tasks/" + task["id"] + "/inputs/" + name
         if value.startswith("/") and value.endswith(suffix) and name in record.get("inputs_sha256", {}):
             return "{input:" + name + "}"
-    work = f"/tasks/{task['id']}/{record['phase']}-{record['repeat']:04d}/work"
-    if value.startswith("/") and value.endswith(work):
-        return "{workdir}"
-    # Paths inside the per-sample work directory (state directories, staged
-    # copies of inputs) keep only their location relative to {workdir}.
-    if value.startswith("/") and work + "/" in value:
-        return "{workdir}" + value[value.index(work + "/") + len(work):]
+    # The work directory and paths inside it (state directories, staged copies
+    # of inputs) keep only their location relative to {workdir}, including
+    # inside search paths and `--option=` values.
+    value = _workdir_pattern(task, record).sub("{workdir}", value)
+    for root in suite_roots:
+        if value == root or value.startswith(root + "/"):
+            value = "{suite_dir}" + value[len(root):]
+            break
     for name in task["tool_ids"]:
         binding = bindings.get(name, {})
         original = name.removeprefix(label + ".") if label else name
@@ -262,6 +296,31 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     contexts = {_canonical(value): value for value in runtime}
     if len(contexts) != 1:
         errors.append("Measurement runtime settings are missing or differ within this capture.")
+    # The validator that actually ran, not only the receipt's declared digest:
+    # its normalized command and the content of every non-built file it named.
+    validation = []
+    for record in records:
+        if record.get("phase") != "validation":
+            continue
+        if (not isinstance(record.get("command"), list) or not isinstance(record.get("command_files_sha256"), dict)
+                or not isinstance(record.get("environment"), dict)
+                or any(not isinstance(value, str) for value in record["command"] + list(record["environment"].values()))):
+            errors.append("Executed validation command, environment or file content evidence is missing.")
+            continue
+        roots = _suite_root(task, record)
+        normalize = lambda value: _runtime_value(value, task, record, bindings, label, package, roots)
+        files = {}
+        for path, digest in record["command_files_sha256"].items():
+            built = bound_executables.get(path)
+            if built is not None:
+                if built.get("sha256") != digest:
+                    errors.append("Validation command content differs from its Nix executable receipt.")
+            else:
+                files[normalize(path)] = digest
+        validation.append({"command": [normalize(value) for value in record["command"]], "command_files": files,
+                           "environment": {key: normalize(value) for key, value in record["environment"].items()}})
+    if "validation_command" in task and not validation:
+        errors.append("The declared validation command has no executed validation record.")
     if workload is None:
         errors.append("Immutable workload input identity is missing or inconsistent.")
     if not qualification.get("fields") or qualification.get("value") is None:
@@ -286,7 +345,9 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
         "suite": snapshot["suite_id"], "task": original_task, "implementation": implementation,
         "declaration": _declaration(declaration, label, package),
         "explicit_environment": _declaration(provenance.get("explicit_environment", {}), label, package),
-        "runtime": list(contexts.values()), "host": host, "workload": workload,
+        "runtime": list(contexts.values()),
+        "validation": list({_canonical(value): value for value in validation}.values()),
+        "host": host, "workload": workload,
         "metric": {"id": metric, **definition}, "qualification": qualification,
         "contract": snapshot.get("contracts", {}).get(task["contract"]),
         "clock": {key: provenance.get(key) for key in ("clock", "measurement_backend", "process_wall_includes",
@@ -305,10 +366,12 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
 
 # Everything that must stay fixed when only the mapped subject source moves:
 # the retained harness hashes, other sources, build settings, fixed helper
-# executables and the normalized task declaration (timed argv, validation
-# command, environment, witnesses and timeout).
+# executables, the normalized task declaration (timed argv, validation
+# command, environment, witnesses and timeout), the original implementation
+# variant and the validator files that actually ran.
 HARNESS_FIELDS = ("subject", "project", "fixed_sources", "build", "fixed_executables",
-                  "comparison_context", "declaration", "explicit_environment", "contract")
+                  "comparison_context", "implementation", "declaration", "explicit_environment",
+                  "contract", "validation")
 
 
 def _harness(history) -> tuple[tuple, dict] | None:
@@ -317,7 +380,9 @@ def _harness(history) -> tuple[tuple, dict] | None:
     context, evidence = history.get("context", {}), history.get("evidence", {})
     if not isinstance(context, dict) or not isinstance(evidence, dict) or not evidence.get("original_task"):
         return None
-    role = (context.get("suite"), evidence.get("original_task"), evidence.get("original_variant"))
+    # One original task id is one role. Its implementation variant is part of
+    # the fixed harness, so renaming it cannot opt a revision pair out of it.
+    role = (context.get("suite"), evidence.get("original_task"))
     runtime = context.get("runtime") if isinstance(context.get("runtime"), list) else []
     inputs = sorted({_canonical({key: value.get(key) for key in ("input_hashes", "receipt_inputs")})
                      for value in runtime if isinstance(value, dict)})
@@ -327,8 +392,9 @@ def _harness(history) -> tuple[tuple, dict] | None:
 def revision_pair_reason(left, right) -> str | None:
     """Reject a revision pair of one original task whose fixed harness differs.
 
-    Different tasks of one capture (other engines or implementation variants)
-    legitimately declare different commands and are left to the semantic gates.
+    Different tasks of one capture (other engines or implementation variants,
+    each with its own original task id) legitimately declare different
+    commands and are left to the semantic gates.
     """
     a, b = _harness(left), _harness(right)
     if a is None or b is None or a[0] != b[0]:

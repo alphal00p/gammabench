@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
+import posixpath
 import re
 import shutil
 
@@ -44,10 +45,18 @@ def _harness(task: dict, root: Path, files: dict[str, str]) -> dict:
             return {key: local(item) for key, item in value.items()}
         return value
     declaration = {key: local(task[key]) for key in DECLARATION if key in task}
-    referenced = {match for value in (declaration.get(key) for key in ("argv", "validation_command", "environment"))
+    referenced = {_package_file(match) for value in (declaration.get(key) for key in ("argv", "validation_command", "environment"))
                   for text in (value.values() if isinstance(value, dict) else value or [])
                   for match in SUITE_FILE.findall(text)}
     return {"declaration": declaration, "files": {name: files.get(name) for name in sorted(referenced)}}
+
+
+def _package_file(name: str) -> str:
+    """Normalize a `{suite_dir}/...` reference to its package inventory key."""
+    normalized = posixpath.normpath(name)
+    if normalized in (".", "..") or normalized.startswith(("../", "/")):
+        raise SchemaError(f"packaged harness file escapes its package: {{suite_dir}}/{name}")
+    return normalized
 
 
 def _rewrite(value, label: str, package: Path):
@@ -118,11 +127,13 @@ def assemble(destination: str | Path, variants: dict[str, str | Path], *,
         packages.append({"label": label, "root": root, "definition": definition,
                          "receipt": receipt, "tasks": tasks, "files": files,
                          "harness": {task["id"]: _harness(task, root, files) for task in tasks}})
-    task_identity = {task["id"]: (task["case"], task["engine"], task["contract"])
+    # Revisions of one task keep its original implementation variant: a renamed
+    # variant would no longer be held to the fixed harness of its revision pair.
+    task_identity = {task["id"]: (task["case"], task["engine"], task["contract"], task["variant"])
                      for task in packages[0]["tasks"]}
-    if any({task["id"]: (task["case"], task["engine"], task["contract"])
+    if any({task["id"]: (task["case"], task["engine"], task["contract"], task["variant"])
             for task in package["tasks"]} != task_identity for package in packages[1:]):
-        raise SchemaError("selected task case, engine and contract identities must match across variants")
+        raise SchemaError("selected task case, engine, contract and original variant identities must match across variants")
     if any(package["harness"] != packages[0]["harness"] for package in packages[1:]):
         raise SchemaError("variant packages require identical task commands, validators and packaged harness files")
     suite = copy.deepcopy(reference)

@@ -86,7 +86,7 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
             path.chmod(0o755)
         return cli, path
 
-    def package(self, label, revision, *, change=None, validator_suffix=""):
+    def package(self, label, revision, *, change=None, validator_suffix="", opt_level=3):
         """A sealed package laid out and receipted as nix/numerator-family-evaluators.nix does."""
         root = self.root / label
         for directory in ("cards", "fixtures"):
@@ -103,7 +103,7 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
         tools["gammaloop"].update(path=str(gammaloop), version=revision)
         tools["python"].update(path=str(self.python), version="Python")
         definition["nix_build_receipt"] = "nix-build-receipt.json"
-        profile = {"name": "release", "opt_level": 3, "lto": "fat", "codegen_units": 16, "debug": False,
+        profile = {"name": "release", "opt_level": opt_level, "lto": "fat", "codegen_units": 16, "debug": False,
                    "edition": "2021"}
         infrastructure = {"system": "x86_64-linux", "nixpkgs": {"revision": "e" * 40, "nar_hash": "sha256-nixpkgs"},
                           "toolchain": {"path": "/nix/store/fixed-rust", "derivation": "/nix/store/fixed-rust.drv"},
@@ -226,7 +226,24 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
             receipt["build"]["variants"]["candidate"]["receipt"]["comparison_context"]["harness_sha256"] = "9" * 64
             write_json(path / "nix-build-receipt.json", receipt)
 
-        for tamper, field in ((timed_flag, "declaration"), (validator, "comparison_context")):
+        # The copied validator is weakened after assembly while every receipt
+        # and declared digest still agrees: the executed file content differs.
+        def executed_validator(path):
+            copied = path / "variants" / "candidate" / "validate.py"
+            copied.write_text(copied.read_text() + "\n# weakened after assembly\n")
+
+        # A renamed original variant with another build profile is still a
+        # revision of the same original task, held to the same fixed harness.
+        def renamed_variant(path):
+            receipt = json.loads((path / "nix-build-receipt.json").read_text())
+            variant = receipt["build"]["variants"]["candidate"]
+            variant["original_task_variants"] = {task: "cli-generation-v2" for task in variant["original_task_variants"]}
+            for section in (variant["receipt"]["build"], variant["receipt"]["comparison_context"]):
+                section["profile"] = {**section["profile"], "opt_level": 1}
+            write_json(path / "nix-build-receipt.json", receipt)
+
+        for tamper, field in ((timed_flag, "declaration"), (validator, "comparison_context"),
+                              (executed_validator, "validation"), (renamed_variant, "implementation")):
             with self.subTest(tamper=tamper.__name__):
                 suppressed = pairs("tampered-" + tamper.__name__, tamper)
                 self.assertEqual(len(suppressed), 2)
@@ -235,6 +252,34 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
                     self.assertEqual(pair["pairs"], [])
                     self.assertTrue(any(reason.startswith("Fixed harness") and field in reason
                                         for reason in pair["reasons"]), pair["reasons"])
+
+    def test_assembly_requires_the_same_original_variant_and_normalized_harness_files(self):
+        main = self.package("main", "a" * 40)
+
+        def rename(definition):
+            for task in definition["tasks"]:
+                task["variant"] = "cli-generation-v2"
+        renamed = self.package("renamed", "b" * 40, change=rename, opt_level=1)
+        with self.assertRaisesRegex(SchemaError, "original variant identities must match"):
+            assemble(self.root / "rejected-renamed", {"main": main, "candidate": renamed})
+
+        # `{suite_dir}/./validate.py` names the packaged validator too.
+        def dotted(definition):
+            for task in definition["tasks"]:
+                task["validation_command"][2] = "{suite_dir}/./validate.py"
+        dotted_main = self.package("dotted-main", "a" * 40, change=dotted)
+        dotted_candidate = self.package("dotted-candidate", "b" * 40, change=dotted)
+        weakened = self.package("dotted-weakened", "b" * 40, change=dotted, validator_suffix="\n# weakened\n")
+        assemble(self.root / "dotted-paired", {"main": dotted_main, "candidate": dotted_candidate})
+        with self.assertRaisesRegex(SchemaError, "identical task commands, validators"):
+            assemble(self.root / "rejected-dotted", {"main": dotted_main, "candidate": weakened})
+
+        def escape(definition):
+            for task in definition["tasks"]:
+                task["validation_command"][2] = "{suite_dir}/../validate.py"
+        escaped = self.package("escaped", "a" * 40, change=escape)
+        with self.assertRaisesRegex(SchemaError, "escapes its package"):
+            assemble(self.root / "rejected-escape", {"main": escaped, "candidate": escaped})
 
 
 if __name__ == "__main__":
