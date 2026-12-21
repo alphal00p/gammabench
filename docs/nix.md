@@ -103,9 +103,33 @@ gammabench report snapshots/revision-pair --baseline baseline \
 
 The assembly keeps each version's files and build receipt, and the existing
 runner alternates their tasks within each measured round. Definitions with
-incompatible suite IDs, contracts or metrics are rejected. Independent runs are
+incompatible suite IDs, contracts or metrics are rejected, as are packages whose
+selected tasks declare different original implementation variants, commands,
+validation commands, environments, witnesses or timeouts, or whose packaged files
+referenced by those commands (`{suite_dir}/...` drivers and validators, after
+path normalization; references escaping the package are rejected) differ.
+Independent runs are
 not automatically paired merely because their sample indices match. The reporter
-retains its existing correctness and pairing gates.
+retains its existing correctness and pairing gates, and additionally suppresses a
+pair of revisions of one original task unless their projected history contexts
+share the same fixed harness: comparison context, build settings, fixed sources
+and helper executables, original implementation variant, normalized task
+declaration, non-workload inputs and the content of the validator and timed
+command files that actually ran (not only the digests the receipt declares; the
+Nix-built tool executables are checked against their receipts instead). A series
+of an assembled suite whose task-to-receipt mapping (`original_task_variants`)
+or history context is missing, or whose revision harness evidence is incomplete,
+fails closed instead of being paired, as does any such pair in which either side
+measured or validated with an executable whose content differs from (or lacks
+evidence against) its Nix receipt. That includes a measurement or validation
+record without its command file digests, a missing digest for any Nix-built
+executable its command names (including a `{tool:...}` that only another task
+declares), a `{python}` program whose path or digest is not the interpreter the
+capture's `host` records, and, when the receipt declares executables, a tool
+binding, `{tool:...}` reference or program that is not one of them (such as both
+variants repinned to one replacement binary). A command argument with a single `{suite_dir}/...`
+reference, whole or after a prefix such as `--config=`, names its complete
+remainder, so packaged filenames may contain spaces.
 When a package contains several implementation variants, select matching original
 tasks with repeatable `--task` options, such as `--task sort-unstable`. Revision
 labels must not collapse different algorithms into the same comparison column.
@@ -171,6 +195,8 @@ an upstream-library example.
 
 Histories remove only the explicitly mapped changing source from fixed-dependency
 context and allow executables inside the declared compiled adapter output to vary.
+Per-sample work directories, and paths inside them, are recorded as `{workdir}`,
+also inside search paths and `--option=` values.
 Fixed helper executables and all other inputs retain their identities. A verified
 build-receipt input may change with the source pin; a receipt-like filename alone
 receives no exemption. Workloads, metric scopes, contracts, accepted correctness

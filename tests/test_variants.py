@@ -14,6 +14,7 @@ from gammabench.report import analyze
 from gammabench.runner import run
 from gammabench.schema import SchemaError, validate_suite
 from gammabench.snapshot import load, sha256, verify, write_json
+from gammabench import variants
 from gammabench.variants import assemble
 from test_schema import example_suite
 
@@ -55,11 +56,11 @@ class VariantTests(unittest.TestCase):
         write_json(path, suite)
 
     def test_copies_and_namespaces_without_changing_package_evidence(self):
+        for label in self.packages:
+            self.change(label, lambda suite: suite['tasks'][0].update(
+                environment={'SOURCE_LITERAL': '{source:python}'}))
         before = {label: {path.name: path.read_bytes() for path in package.iterdir()}
                   for label, package in self.packages.items()}
-        self.change('baseline', lambda suite: suite['tasks'][0].update(
-            environment={'SOURCE_LITERAL': '{source:python}'}))
-        before['baseline']['suite.json'] = (self.packages['baseline'] / 'suite.json').read_bytes()
         path = assemble(self.destination, self.packages)
         suite = json.loads((path / 'suite.json').read_text())
         self.assertEqual(suite['metrics'], validate_suite(example_suite())['metrics'])
@@ -74,7 +75,8 @@ class VariantTests(unittest.TestCase):
             for name, data in before[label].items():
                 self.assertEqual((path / 'variants' / label / name).read_bytes(), data)
                 self.assertEqual((self.packages[label] / name).read_bytes(), data)
-        self.assertEqual(suite['tasks'][0]['environment']['SOURCE_LITERAL'], '{source:baseline.python}')
+        self.assertEqual([task['environment']['SOURCE_LITERAL'] for task in suite['tasks']],
+                         ['{source:baseline.python}', '{source:candidate.python}'])
         receipt = json.loads((path / 'nix-build-receipt.json').read_text())
         self.assertEqual(receipt['subjects'], {})
         self.assertEqual(set(receipt['sources']), {'baseline.engine', 'candidate.engine'})
@@ -97,6 +99,79 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(next(pair for pair in analysis['comparisons'] if pair['metric'] == 'compute_ns')['ratio']['median'], 1)
         self.assertEqual(snapshot['provenance']['nix_build']['subjects'], {})
         verify(snapshot_path)
+
+    def test_timed_script_changed_after_assembly_suppresses_the_ratio(self):
+        # The timed driver.py is changed after assembly (still producing the
+        # same RESULT) while the separate validator and receipts are unchanged.
+        path = assemble(self.destination, self.packages)
+        driver = path / 'variants' / 'candidate' / 'driver.py'
+        driver.write_text(driver.read_text() + '# changed after assembly\n')
+        snapshot_path = run(path / 'suite.json', self.root / 'timed-snapshot', backend='python', repeats=2, warmups=0)
+        self.assertEqual(load(snapshot_path)['validation']['status'], 'passed')
+        pairs = analyze([snapshot_path], baseline='baseline')['comparisons']
+        self.assertTrue(pairs)
+        for pair in pairs:
+            self.assertEqual(pair['status'], 'suppressed')
+            self.assertEqual(pair['pairs'], [])
+            self.assertTrue(any(reason.startswith('Fixed harness') and 'command_files' in reason
+                                for reason in pair['reasons']), pair['reasons'])
+
+    def test_capture_under_a_path_with_spaces_keeps_one_runtime_context(self):
+        for label in self.packages:
+            self.change(label, lambda suite: suite['tasks'][0]['argv'].append('--state={workdir}/state'))
+        path = assemble(self.root / 'perf runs' / 'assembled', self.packages)
+        snapshot_path = run(path / 'suite.json', self.root / 'perf runs' / 'snapshot', backend='python',
+                            repeats=2, warmups=1)
+        analysis = analyze([snapshot_path], baseline='baseline')
+        for item in analysis['series']:
+            runtime = item['history']['context']['runtime']
+            self.assertEqual(len(runtime), 1, runtime)
+            self.assertEqual(runtime[0]['command'][-2:], ['{input:value}', '--state={workdir}/state'])
+        self.assertTrue(all(pair['status'] == 'comparable' for pair in analysis['comparisons']),
+                        [pair['reasons'] for pair in analysis['comparisons']])
+
+    def test_suite_dir_references_with_repeated_separators_are_normalized(self):
+        root = self.root / 'package'
+        files = {'validate.py': '1' * 64}
+        task = {'argv': ['{tool:python}', '{suite_dir}//validate.py'],
+                'validation_command': ['{tool:python}', '{suite_dir}///./validate.py']}
+        self.assertEqual(variants._harness(task, root, files)['files'], {'validate.py': '1' * 64})
+        for reference in ('{suite_dir}//../validate.py', '{suite_dir}/a//..//../validate.py'):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+                    variants._harness({'argv': ['{tool:python}', reference]}, root, files)
+
+    def test_whole_suite_dir_argv_tokens_keep_filenames_with_spaces(self):
+        root = self.root / 'package'
+        files = {'my driver.py': '1' * 64, 'my': '2' * 64, 'lib/a b.py': '3' * 64}
+        for reference in ('{suite_dir}/my driver.py', '{suite_dir}//my driver.py'):
+            with self.subTest(reference=reference):
+                task = {'argv': ['{tool:python}', reference]}
+                self.assertEqual(variants._harness(task, root, files)['files'], {'my driver.py': '1' * 64})
+        task = {'argv': ['{tool:python}', '{suite_dir}/lib//a b.py'],
+                'validation_command': ['{tool:python}', '{suite_dir}/my driver.py']}
+        self.assertEqual(variants._harness(task, root, files)['files'],
+                         {'lib/a b.py': '3' * 64, 'my driver.py': '1' * 64})
+        with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+            variants._harness({'argv': ['{tool:python}', '{suite_dir}/my dir/../../x.py']}, root, files)
+
+    def test_embedded_suite_dir_references_keep_their_token_remainder(self):
+        root = self.root / 'package'
+        files = {'my config.json': '1' * 64, 'my': '2' * 64, 'lib/a.py': '3' * 64, 'lib/b.py': '4' * 64}
+        for token in ('--config={suite_dir}/my config.json', '--config={suite_dir}//my config.json',
+                      '-c{suite_dir}/my config.json'):
+            with self.subTest(token=token):
+                for key in ('argv', 'validation_command'):
+                    task = {'argv': ['{tool:python}'], key: ['{tool:python}', token]}
+                    self.assertEqual(variants._harness(task, root, files)['files'], {'my config.json': '1' * 64})
+        # Several references in one token, and environment search paths, keep
+        # the conservative pattern.
+        task = {'argv': ['{tool:python}', '--path={suite_dir}/lib/a.py:{suite_dir}/lib/b.py'],
+                'environment': {'CONFIG': '{suite_dir}/my config.json'}}
+        self.assertEqual(variants._harness(task, root, files)['files'],
+                         {'lib/a.py': '3' * 64, 'lib/b.py': '4' * 64, 'my': '2' * 64})
+        with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+            variants._harness({'argv': ['{tool:python}', '--config={suite_dir}/my dir/../../x.json']}, root, files)
 
     def test_all_variant_unsupported_and_censored_records_remain_visible(self):
         for label in self.packages:
@@ -136,7 +211,12 @@ class VariantTests(unittest.TestCase):
                    lambda suite: suite['contracts']['compute']['included'].append('extra work'),
                    lambda suite: suite['metrics']['compute_ns'].update(scope='different interval'),
                    lambda suite: suite['tasks'][0].update(case='different'),
-                   lambda suite: suite['tasks'][0].update(id='different')]
+                   lambda suite: suite['tasks'][0].update(id='different'),
+                   # Revisions share the timed command, validator invocation and controls.
+                   lambda suite: suite['tasks'][0]['argv'].append('--no-save-state'),
+                   lambda suite: suite['tasks'][0]['validation_command'].append('--lenient'),
+                   lambda suite: suite['tasks'][0].update(environment={'RAYON_NUM_THREADS': '8'}),
+                   lambda suite: suite['tasks'][0].update(timeout_seconds=1)]
         for operation in changes:
             with self.subTest(change=operation):
                 (self.packages['candidate'] / 'suite.json').write_bytes(original)
@@ -144,6 +224,22 @@ class VariantTests(unittest.TestCase):
                 with self.assertRaises(SchemaError):
                     assemble(self.destination, self.packages)
                 self.assertFalse(self.destination.exists())
+
+    def test_rejects_differing_packaged_harness_files(self):
+        for name in ('driver.py', 'validate.py'):
+            with self.subTest(file=name):
+                path = self.packages['candidate'] / name
+                original = path.read_bytes()
+                path.write_bytes(original + b'# weakened\n')
+                try:
+                    with self.assertRaisesRegex(SchemaError, 'harness'):
+                        assemble(self.destination, self.packages)
+                    self.assertFalse(self.destination.exists())
+                finally:
+                    path.write_bytes(original)
+        # Unreferenced package files remain evidence rather than a harness identity.
+        (self.packages['candidate'] / 'notes.txt').write_text('candidate only')
+        self.assertTrue(assemble(self.destination, self.packages).is_dir())
 
     def test_requires_realized_hash_pinned_executables_and_receipts(self):
         original = (self.packages['candidate'] / 'suite.json').read_bytes()

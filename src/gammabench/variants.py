@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
+import posixpath
 import re
 import shutil
 
@@ -14,6 +15,15 @@ from .schema import IDENTIFIER, SHA256, SchemaError, validate_suite
 from .snapshot import sha256, write_json
 
 BINDING = re.compile(r"\{(tool|source):([A-Za-z0-9_.-]+)\}")
+# A `{suite_dir}` reference embedded in a larger environment value. Any number
+# of separators may follow `{suite_dir}` or join components; the captured
+# reference is normalized (and checked for escapes) by _package_file. Argv
+# tokens with a single reference use their complete remainder instead (see
+# _suite_files).
+SUITE_FILE = re.compile(r"\{suite_dir\}/+([A-Za-z0-9_.+-]+(?:/+[A-Za-z0-9_.+-]+)*)")
+# Revision variants differ only in their measured sources and built tools.
+DECLARATION = ("tool_ids", "inputs", "workload_inputs", "argv", "validation_command", "environment",
+               "expected", "equivalence_fields", "validation_equivalence_fields", "timeout_seconds")
 
 
 def _inventory(root: Path) -> dict[str, str]:
@@ -26,6 +36,55 @@ def _inventory(root: Path) -> dict[str, str]:
         elif not path.is_dir():
             raise SchemaError(f"unsupported variant package fixture: {path}")
     return files
+
+
+def _harness(task: dict, root: Path, files: dict[str, str]) -> dict:
+    """The package-relative declaration and the packaged harness files it runs."""
+    def local(value):
+        if isinstance(value, str):
+            value = value.replace(str(root) + "/", "{suite_dir}/")
+            return "{suite_dir}" if value == str(root) else value
+        if isinstance(value, list):
+            return [local(item) for item in value]
+        if isinstance(value, dict):
+            return {key: local(item) for key, item in value.items()}
+        return value
+    declaration = {key: local(task[key]) for key in DECLARATION if key in task}
+    referenced = {_package_file(name) for key in ("argv", "validation_command", "environment")
+                  for name in _suite_files(declaration.get(key), whole=key != "environment")}
+    return {"declaration": declaration, "files": {name: files.get(name) for name in sorted(referenced)}}
+
+
+def _suite_files(value, *, whole: bool) -> list[str]:
+    """`{suite_dir}/...` references in declared argv tokens or environment values.
+
+    An argv token is one unquoted argument, so a single `{suite_dir}/...`
+    reference in it, whether the whole token or embedded after a prefix such
+    as `--config=`, names the complete token remainder, which may contain
+    spaces or other non-identifier characters. Tokens with several references
+    or other placeholders after it, and environment values (search paths),
+    stop each reference at the first character outside a conservative
+    filename alphabet.
+    """
+    names = []
+    for text in (value.values() if isinstance(value, dict) else value or []):
+        if not isinstance(text, str):
+            continue
+        _, found, remainder = text.partition("{suite_dir}/")
+        remainder = remainder.lstrip("/")
+        if whole and found and remainder and "{" not in remainder:
+            names.append(remainder)
+        else:
+            names += SUITE_FILE.findall(text)
+    return names
+
+
+def _package_file(name: str) -> str:
+    """Normalize a `{suite_dir}/...` reference to its package inventory key."""
+    normalized = posixpath.normpath(name)
+    if normalized in (".", "..") or normalized.startswith(("../", "/")):
+        raise SchemaError(f"packaged harness file escapes its package: {{suite_dir}}/{name}")
+    return normalized
 
 
 def _rewrite(value, label: str, package: Path):
@@ -92,13 +151,19 @@ def assemble(destination: str | Path, variants: dict[str, str | Path], *,
                 raise SchemaError("variant packages require realized absolute executable paths and SHA-256 pins")
             if sha256(path) != tool["sha256"]:
                 raise SchemaError("variant package executable does not match its SHA-256 pin")
+        files = _inventory(root)
         packages.append({"label": label, "root": root, "definition": definition,
-                         "receipt": receipt, "tasks": tasks, "files": _inventory(root)})
-    task_identity = {task["id"]: (task["case"], task["engine"], task["contract"])
+                         "receipt": receipt, "tasks": tasks, "files": files,
+                         "harness": {task["id"]: _harness(task, root, files) for task in tasks}})
+    # Revisions of one task keep its original implementation variant: a renamed
+    # variant would no longer be held to the fixed harness of its revision pair.
+    task_identity = {task["id"]: (task["case"], task["engine"], task["contract"], task["variant"])
                      for task in packages[0]["tasks"]}
-    if any({task["id"]: (task["case"], task["engine"], task["contract"])
+    if any({task["id"]: (task["case"], task["engine"], task["contract"], task["variant"])
             for task in package["tasks"]} != task_identity for package in packages[1:]):
-        raise SchemaError("selected task case, engine and contract identities must match across variants")
+        raise SchemaError("selected task case, engine, contract and original variant identities must match across variants")
+    if any(package["harness"] != packages[0]["harness"] for package in packages[1:]):
+        raise SchemaError("variant packages require identical task commands, validators and packaged harness files")
     suite = copy.deepcopy(reference)
     suite.update(tools={}, tasks=[], unsupported=[], qualification_censored=[],
                  nix_build_receipt="nix-build-receipt.json")
