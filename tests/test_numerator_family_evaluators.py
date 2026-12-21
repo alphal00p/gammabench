@@ -104,6 +104,8 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
         tools["python"].update(path=str(self.python), version="Python")
         definition["nix_build_receipt"] = "nix-build-receipt.json"
         profile = {"name": "release", "opt_level": opt_level, "lto": "fat", "codegen_units": 16, "debug": False,
+                   "panic": "unwind", "debug_assertions": False, "overflow_checks": False,
+                   "declared": {"lto": "fat", **({} if opt_level == 3 else {"opt-level": opt_level})},
                    "edition": "2021"}
         infrastructure = {"system": "x86_64-linux", "nixpkgs": {"revision": "e" * 40, "nar_hash": "sha256-nixpkgs"},
                           "toolchain": {"path": "/nix/store/fixed-rust", "derivation": "/nix/store/fixed-rust.drv"},
@@ -242,6 +244,24 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
                 section["profile"] = {**section["profile"], "opt_level": 1}
             write_json(path / "nix-build-receipt.json", receipt)
 
+        # Without the candidate's task-to-receipt mapping, and with another
+        # build profile, its history is unknown: the pair fails closed.
+        def unmapped_variant(path):
+            receipt = json.loads((path / "nix-build-receipt.json").read_text())
+            variant = receipt["build"]["variants"]["candidate"]
+            variant.pop("original_task_variants")
+            for section in (variant["receipt"]["build"], variant["receipt"]["comparison_context"]):
+                section["profile"] = {**section["profile"], "opt_level": 1}
+            write_json(path / "nix-build-receipt.json", receipt)
+
+        suppressed = pairs("tampered-unmapped_variant", unmapped_variant)
+        self.assertEqual(len(suppressed), 2)
+        for pair in suppressed:
+            self.assertEqual(pair["status"], "suppressed")
+            self.assertEqual(pair["pairs"], [])
+            self.assertTrue(any("fixed harness cannot be verified" in reason for reason in pair["reasons"]),
+                            pair["reasons"])
+
         for tamper, field in ((timed_flag, "declaration"), (validator, "comparison_context"),
                               (executed_validator, "validation"), (renamed_variant, "implementation")):
             with self.subTest(tamper=tamper.__name__):
@@ -274,12 +294,25 @@ class NumeratorFamilyEvaluatorTests(unittest.TestCase):
         with self.assertRaisesRegex(SchemaError, "identical task commands, validators"):
             assemble(self.root / "rejected-dotted", {"main": dotted_main, "candidate": weakened})
 
-        def escape(definition):
+        # So does `{suite_dir}//validate.py`, with repeated separators.
+        def doubled(definition):
             for task in definition["tasks"]:
-                task["validation_command"][2] = "{suite_dir}/../validate.py"
-        escaped = self.package("escaped", "a" * 40, change=escape)
-        with self.assertRaisesRegex(SchemaError, "escapes its package"):
-            assemble(self.root / "rejected-escape", {"main": escaped, "candidate": escaped})
+                task["validation_command"][2] = "{suite_dir}//validate.py"
+        doubled_main = self.package("doubled-main", "a" * 40, change=doubled)
+        doubled_weakened = self.package("doubled-weakened", "b" * 40, change=doubled,
+                                        validator_suffix="\n# weakened\n")
+        with self.assertRaisesRegex(SchemaError, "identical task commands, validators"):
+            assemble(self.root / "rejected-doubled", {"main": doubled_main, "candidate": doubled_weakened})
+
+        for name, reference in (("escaped", "{suite_dir}/../validate.py"),
+                                ("doubled-escaped", "{suite_dir}//../validate.py")):
+            def escape(definition):
+                for task in definition["tasks"]:
+                    task["validation_command"][2] = reference
+            escaped = self.package(name, "a" * 40, change=escape)
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(SchemaError, "escapes its package"):
+                    assemble(self.root / ("rejected-" + name), {"main": escaped, "candidate": escaped})
 
 
 if __name__ == "__main__":

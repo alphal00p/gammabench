@@ -33,6 +33,10 @@ def _selection(receipt: dict, task: dict):
     if not isinstance(build, dict):
         return None
     if "variants" not in build:
+        context = receipt.get("comparison_context")
+        if isinstance(context, dict) and context.get("assembly"):
+            # An assembly without its variants map has no task-to-receipt mapping.
+            return None
         return receipt, "", "", task["id"], task["variant"]
     variants = build["variants"]
     if not isinstance(variants, dict):
@@ -105,16 +109,58 @@ def _declaration(value, label: str, package: str):
 
 
 # Characters that end one path within a larger value (search paths, `--flag=`
-# options, lists); the random staging root itself never contains them.
+# options, lists). An unknown staging root is assumed not to contain them; a
+# root recovered from this sample's own expanded templates may.
 _DELIMITERS = ":=,; \t\n\"'"
+_PLACEHOLDER = re.compile(r"\{((?:source|tool|input):[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _declared_pairs(task: dict, record: dict) -> list[tuple[str, str]]:
+    """(template, executed value) pairs of this record's command and explicit environment."""
+    declared = (task.get("validation_command", task.get("argv")) if record.get("phase") == "validation"
+                else task.get("argv"))
+    executed = record.get("command")
+    pairs = []
+    if isinstance(declared, list) and isinstance(executed, list) and len(declared) == len(executed):
+        pairs += zip(declared, executed)
+    environment, values = task.get("environment"), record.get("environment")
+    if isinstance(environment, dict) and isinstance(values, dict):
+        pairs += [(template, values.get(key)) for key, template in environment.items()]
+    return [(template, value) for template, value in pairs if isinstance(template, str) and isinstance(value, str)]
+
+
+def _staging_roots(task: dict, record: dict, work: str) -> list[str]:
+    """Exact staging roots this sample expanded into `{workdir}` or `{input:...}` templates."""
+    roots = []
+    for template, value in _declared_pairs(task, record):
+        parts, named, last = [], False, 0
+        for match in _PLACEHOLDER.finditer(template):
+            parts.append(re.escape(template[last:match.start()]))
+            key, last = match[1], match.end()
+            if key == "workdir" or key.startswith("input:"):
+                suffix = work if key == "workdir" else "/tasks/" + task["id"] + "/inputs/" + key[len("input:"):]
+                parts.append(("(?P=root)" if named else "(?P<root>/.*?)") + re.escape(suffix))
+                named = True
+            else:
+                parts.append(".*?")
+        parts.append(re.escape(template[last:]))
+        found = re.fullmatch("".join(parts), value, re.DOTALL) if named else None
+        if found:
+            roots.append(found["root"])
+    # Command file digests are keyed by resolved paths.
+    return list(dict.fromkeys(form for root in roots for form in (root, str(Path(root).resolve()))))
 
 
 def _workdir_pattern(task: dict, record: dict) -> re.Pattern:
     """Match exactly this sample's absolute work directory, wherever it occurs."""
     work = f"/tasks/{task['id']}/{record['phase']}-{record['repeat']:04d}/work"
-    other = "[^" + re.escape(_DELIMITERS) + "]"
-    return re.compile("(?:^|(?<=[" + re.escape(_DELIMITERS) + "]))/" + other + "*?" + re.escape(work)
-                      + "(?=/|$|[" + re.escape(_DELIMITERS) + "])")
+    boundary = "(?:^|(?<=[" + re.escape(_DELIMITERS) + "]))"
+    end = "(?=/|$|[" + re.escape(_DELIMITERS) + "])"
+    # The literal recovered roots, which may contain spaces or other
+    # delimiters, are tried first; an unknown root stops at any delimiter.
+    roots = [re.escape(root) for root in sorted(_staging_roots(task, record, work), key=len, reverse=True)]
+    unknown = "/[^" + re.escape(_DELIMITERS) + "]*?"
+    return re.compile(boundary + "(?:" + "|".join(roots + [unknown]) + ")" + re.escape(work) + end)
 
 
 def _suite_root(task: dict, record: dict) -> list[str]:
@@ -167,8 +213,14 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     receipt = snapshot.get("provenance", {}).get("nix_build")
     if not isinstance(receipt, dict):
         return None
+    build = receipt.get("build")
+    comparison = receipt.get("comparison_context")
+    # A packaged-variants assembly pairs revisions of one task. Retained even
+    # when its mapping is missing, so that such pairs fail closed.
+    packaged = bool(isinstance(build, dict) and "variants" in build
+                    or isinstance(comparison, dict) and comparison.get("assembly"))
     result = {"schema_version": 1, "kind": "nix-build", "revision": None, "repository": "",
-              "capture": "timing", "reason": "", "context": {}, "evidence": {}}
+              "capture": "timing", "reason": "", "context": {}, "evidence": {"packaged_variants": packaged}}
     errors = []
     if not all(key in task for key in ("id", "variant", "engine", "inputs", "tool_ids", "argv")):
         result["reason"] = "Nix capture lacks its retained task declaration."
@@ -264,7 +316,9 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
                 or not isinstance(record.get("command_files_sha256"), dict)):
             errors.append("Task-specific runtime environment, affinity, backend or executable evidence is missing.")
             continue
-        normalize = lambda value: _runtime_value(value, task, record, bindings, label, package)
+        # Timed `{suite_dir}/...` scripts are named relative to their package.
+        roots = _suite_root(task, record)
+        normalize = lambda value: _runtime_value(value, task, record, bindings, label, package, roots)
         inputs = record.get("inputs_sha256", {})
         if (not isinstance(inputs, dict) or not set(task["inputs"]) <= inputs.keys()
                 or any(not SHA256.fullmatch(str(value)) for value in inputs.values())):
@@ -352,7 +406,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
         "contract": snapshot.get("contracts", {}).get(task["contract"]),
         "clock": {key: provenance.get(key) for key in ("clock", "measurement_backend", "process_wall_includes",
                    "process_wall_source", "hyperfine_environment")}}
-    result["evidence"] = {"receipt": provenance.get("nix_build_receipt"),
+    result["evidence"] = {"packaged_variants": packaged, "receipt": provenance.get("nix_build_receipt"),
         "receipt_sha256": provenance.get("nix_build_receipt_sha256"), "variant": label,
         "original_task": original_task, "original_variant": implementation,
         "subject": subject, "source": copy.deepcopy(source), "executables": copy.deepcopy(executables),
@@ -368,7 +422,8 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
 # the retained harness hashes, other sources, build settings, fixed helper
 # executables, the normalized task declaration (timed argv, validation
 # command, environment, witnesses and timeout), the original implementation
-# variant and the validator files that actually ran.
+# variant, the validator files that actually ran and the files the timed
+# command actually named (other than its Nix-built tool executables).
 HARNESS_FIELDS = ("subject", "project", "fixed_sources", "build", "fixed_executables",
                   "comparison_context", "implementation", "declaration", "explicit_environment",
                   "contract", "validation")
@@ -383,10 +438,18 @@ def _harness(history) -> tuple[tuple, dict] | None:
     # One original task id is one role. Its implementation variant is part of
     # the fixed harness, so renaming it cannot opt a revision pair out of it.
     role = (context.get("suite"), evidence.get("original_task"))
-    runtime = context.get("runtime") if isinstance(context.get("runtime"), list) else []
+    runtime = [value for value in context.get("runtime", []) if isinstance(value, dict)] \
+        if isinstance(context.get("runtime"), list) else []
     inputs = sorted({_canonical({key: value.get(key) for key in ("input_hashes", "receipt_inputs")})
-                     for value in runtime if isinstance(value, dict)})
-    return role, {**{field: context.get(field) for field in HARNESS_FIELDS}, "inputs": inputs}
+                     for value in runtime})
+    files = sorted({_canonical(value.get("command_files")) for value in runtime})
+    return role, {**{field: context.get(field) for field in HARNESS_FIELDS}, "inputs": inputs,
+                  "command_files": files}
+
+
+def _packaged(history) -> bool:
+    return (isinstance(history, dict) and history.get("kind") == "nix-build"
+            and isinstance(history.get("evidence"), dict) and history["evidence"].get("packaged_variants") is True)
 
 
 def revision_pair_reason(left, right) -> str | None:
@@ -394,9 +457,17 @@ def revision_pair_reason(left, right) -> str | None:
 
     Different tasks of one capture (other engines or implementation variants,
     each with its own original task id) legitimately declare different
-    commands and are left to the semantic gates.
+    commands and are left to the semantic gates. A series of a packaged-variants
+    assembly without its retained task-to-receipt mapping or history context,
+    however, cannot be placed in any role and fails closed.
     """
     a, b = _harness(left), _harness(right)
+    unmapped = [(side, history) for side, history, harness in (("baseline", left, a), ("candidate", right, b))
+                if _packaged(history) and harness is None]
+    if unmapped:
+        return ("Packaged variant lacks its retained task-to-receipt mapping or history context, so its fixed "
+                "harness cannot be verified (" + "; ".join(
+                    side + ": " + str(history.get("reason") or "no original task") for side, history in unmapped) + ").")
     if a is None or b is None or a[0] != b[0]:
         return None
     if _canonical(a[1]) != _canonical(b[1]):

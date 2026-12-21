@@ -15,7 +15,9 @@ from .schema import IDENTIFIER, SHA256, SchemaError, validate_suite
 from .snapshot import sha256, write_json
 
 BINDING = re.compile(r"\{(tool|source):([A-Za-z0-9_.-]+)\}")
-SUITE_FILE = re.compile(r"\{suite_dir\}/([A-Za-z0-9_.+-]+(?:/[A-Za-z0-9_.+-]+)*)")
+# Any number of separators may follow `{suite_dir}` or join components; the
+# captured reference is normalized (and checked for escapes) by _package_file.
+SUITE_FILE = re.compile(r"\{suite_dir\}/+([A-Za-z0-9_.+-]+(?:/+[A-Za-z0-9_.+-]+)*)")
 # Revision variants differ only in their measured sources and built tools.
 DECLARATION = ("tool_ids", "inputs", "workload_inputs", "argv", "validation_command", "environment",
                "expected", "equivalence_fields", "validation_equivalence_fields", "timeout_seconds")

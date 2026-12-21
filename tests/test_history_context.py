@@ -195,6 +195,33 @@ class NixHistoryTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(history_context._runtime_value(value, task, record, {}, "", ""), expected)
 
+    def test_workdir_with_spaces_normalizes_without_splitting_its_root(self):
+        # A capture destination under `/tmp/perf runs/`: the staging root is
+        # recovered exactly from the sample's own expanded `{workdir}` template.
+        work = "/tmp/perf runs/work/.capture.unsealed-x1y2/tasks/generate/measure-0003/work"
+        task = {"id": "generate", "inputs": {}, "tool_ids": [], "argv": ["run", "--state={workdir}/state"],
+                "environment": {"PATH": "/opt/tools:{workdir}/bin"}}
+        record = {"phase": "measure", "repeat": 3, "inputs_sha256": {}, "command": ["run", "--state=" + work + "/state"],
+                  "environment": {"PATH": "/opt/tools:" + work + "/bin"}}
+        for value, expected in (
+                (work, "{workdir}"),
+                (work + "/state", "{workdir}/state"),
+                ("--state=" + work + "/state", "--state={workdir}/state"),
+                ("/opt/tools:" + work + "/bin", "/opt/tools:{workdir}/bin"),
+                (work + "/a " + work + "/b", "{workdir}/a {workdir}/b"),
+                (work + "-old/state", work + "-old/state"),
+                ("/tmp/perf runs/work/other/tasks/generate/measure-0003/work",
+                 "/tmp/perf runs/work/other/tasks/generate/measure-0003/work")):
+            with self.subTest(value=value):
+                self.assertEqual(history_context._runtime_value(value, task, record, {}, "", ""), expected)
+        # The staged input directory's root is recovered the same way.
+        task = {"id": "generate", "inputs": {"case": "case.json"}, "tool_ids": [], "argv": ["run", "{input:case}"]}
+        stage = "/tmp/perf runs/work/.capture.unsealed-x1y2"
+        record = {"phase": "measure", "repeat": 3, "inputs_sha256": {"case": "c" * 64},
+                  "command": ["run", stage + "/tasks/generate/inputs/case"]}
+        self.assertEqual(history_context._runtime_value(work + "/case.json", task, record, {}, "", ""),
+                         "{workdir}/case.json")
+
     def test_workdir_search_paths_join_across_captures(self):
         def search_path(snapshot, suite):
             for task in suite["tasks"]:
@@ -264,14 +291,61 @@ class NixHistoryTests(unittest.TestCase):
                 if record["task"] == "parent.generate" and record["phase"] == "validation":
                     record["command"].append("/tmp/package/validate.py")
                     record["command_files_sha256"]["/tmp/package/validate.py"] = "8" * 64
+        def timed_script(snapshot, suite):
+            # A timed `{suite_dir}/...` script changed after assembly while
+            # its validator, receipts and declarations still agree.
+            for task in suite["tasks"]:
+                task["argv"].insert(1, "{suite_dir}/variants/" + task["variant"] + "/driver.py")
+            for record in snapshot["records"]:
+                label = record["task"].split(".")[0]
+                path = "/tmp/assembled/variants/" + label + "/driver.py"
+                record["command"].insert(1, path)
+                record["command_files_sha256"][path] = ("9" if label == "candidate" else "8") * 64
         for mutate, field in ((flag, "declaration"), (validator, "comparison_context"),
                               (threads, "declaration"), (profile, "build"),
-                              (renamed, "implementation"), (executed, "validation")):
+                              (renamed, "implementation"), (executed, "validation"),
+                              (timed_script, "command_files")):
             with self.subTest(change=mutate.__name__):
                 pair = completion(mutate)
                 self.assertEqual(pair["status"], "suppressed")
                 self.assertTrue(any("Fixed harness" in reason and field in reason for reason in pair["reasons"]))
                 self.assertEqual(pair["pairs"], [])
+
+    def test_identical_timed_scripts_keep_revision_pairs_comparable(self):
+        def timed_script(snapshot, suite):
+            for task in suite["tasks"]:
+                task["argv"].insert(1, "{suite_dir}/variants/" + task["variant"] + "/driver.py")
+            for record in snapshot["records"]:
+                path = "/tmp/assembled/variants/" + record["task"].split(".")[0] + "/driver.py"
+                record["command"].insert(1, path)
+                record["command_files_sha256"][path] = "8" * 64
+        analysis = analyze(self.capture(paired=True, change=timed_script), baseline="parent")
+        pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        self.assertEqual(pair["status"], "comparable", pair["reasons"])
+        history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+        self.assertEqual(history["context"]["runtime"][0]["command_files"], {"{suite_dir}/driver.py": "8" * 64})
+
+    def test_packaged_revisions_without_receipt_mapping_fail_closed(self):
+        def completion(change):
+            analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
+            return next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        def unmapped(snapshot, suite):
+            # The candidate's mapping is dropped and its build profile changed.
+            variant = snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]
+            variant.pop("original_task_variants")
+            variant["receipt"]["build"]["profile"] = {"opt_level": 1, "lto": "thin"}
+        def emptied(snapshot, suite):
+            snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]["original_task_variants"] = {}
+        def unassembled(snapshot, suite):
+            # Without the variants map, the assembly marker still identifies it.
+            snapshot["provenance"]["nix_build"]["build"].pop("variants")
+        for mutate in (unmapped, emptied, unassembled):
+            with self.subTest(change=mutate.__name__):
+                pair = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertTrue(any("cannot be verified" in reason and "unambiguous" in reason
+                                    for reason in pair["reasons"]), pair["reasons"])
 
     def test_fixed_sources_build_harness_metric_and_actual_runtime_changes_split(self):
         reference = self.first(self.capture())["history"]["context"]

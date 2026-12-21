@@ -59,7 +59,9 @@ which stay unchanged. The recipe
 [nix/numerator-family-evaluators.nix](../../nix/numerator-family-evaluators.nix)
 builds GammaLoop's own `gammaloop` binary (`gammaloop-api`, default `cli`
 feature, GammaLoop's `[profile.release]` with fat LTO) with crane, `--locked
---offline` from that revision's own `Cargo.lock`. It sets
+--offline` from that revision's own `Cargo.lock`. The receipt's build profile is
+read from the measured revision's own `[profile.release]` (and any
+`.cargo/config.toml` override), with Cargo's release defaults for omitted keys. It sets
 `NO_SYMBOLICA_OEM_LICENSE=1`, so no licence key is compiled in.
 
 Symbolica's licence is read from the runtime environment only. Never put it in

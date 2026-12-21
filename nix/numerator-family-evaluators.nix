@@ -45,14 +45,46 @@ let
       (builtins.fromTOML (builtins.readFile (gammaloop + "/Cargo.toml"))).workspace.package.edition
     else
       apiPackage.edition;
-  # GammaLoop's own [profile.release]: fat LTO, other settings at Cargo
-  # defaults (opt-level 3, 16 codegen units, no debug info).
+  # The measured revision's own [profile.release], read from its Cargo.toml
+  # and merged under its `.cargo/config.toml` (which Cargo lets override the
+  # manifest), so the receipt records the settings that revision was built
+  # with. Omitted keys take Cargo's documented release defaults: opt-level 3,
+  # lto false, 16 codegen units, no debug info, unwinding panics and no debug
+  # assertions or overflow checks. Incremental compilation is not recorded:
+  # crane exports CARGO_BUILD_INCREMENTAL=false, overriding the profile.
+  releaseProfile =
+    path:
+    if builtins.pathExists path then
+      ((builtins.fromTOML (builtins.readFile path)).profile or { }).release or { }
+    else
+      { };
+  release = lib.recursiveUpdate (releaseProfile (gammaloop + "/Cargo.toml")) (
+    releaseProfile (gammaloop + "/.cargo/config.toml")
+  );
+  # Cargo's equivalent spellings: `lto = true` is fat LTO; `debug` accepts
+  # booleans, levels and names.
+  ltoMode = value: if value == true then "fat" else value;
+  debugLevel =
+    value:
+    if value == false || value == 0 || value == "none" then
+      false
+    else if value == true || value == 2 then
+      "full"
+    else if value == 1 then
+      "limited"
+    else
+      value;
   profile = {
     name = "release";
-    opt_level = 3;
-    lto = "fat";
-    codegen_units = 16;
-    debug = false;
+    opt_level = release.opt-level or 3;
+    lto = ltoMode (release.lto or false);
+    codegen_units = release.codegen-units or 16;
+    debug = debugLevel (release.debug or false);
+    panic = release.panic or "unwind";
+    debug_assertions = release.debug-assertions or false;
+    overflow_checks = release.overflow-checks or false;
+    # Every key the revision declares, including any not normalized above.
+    declared = release;
     inherit edition;
   };
   cargoVendorDir = craneLib.vendorCargoDeps { cargoLockContents = lockContents; };

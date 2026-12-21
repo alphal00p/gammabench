@@ -14,6 +14,7 @@ from gammabench.report import analyze
 from gammabench.runner import run
 from gammabench.schema import SchemaError, validate_suite
 from gammabench.snapshot import load, sha256, verify, write_json
+from gammabench import variants
 from gammabench.variants import assemble
 from test_schema import example_suite
 
@@ -98,6 +99,47 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(next(pair for pair in analysis['comparisons'] if pair['metric'] == 'compute_ns')['ratio']['median'], 1)
         self.assertEqual(snapshot['provenance']['nix_build']['subjects'], {})
         verify(snapshot_path)
+
+    def test_timed_script_changed_after_assembly_suppresses_the_ratio(self):
+        # The timed driver.py is changed after assembly (still producing the
+        # same RESULT) while the separate validator and receipts are unchanged.
+        path = assemble(self.destination, self.packages)
+        driver = path / 'variants' / 'candidate' / 'driver.py'
+        driver.write_text(driver.read_text() + '# changed after assembly\n')
+        snapshot_path = run(path / 'suite.json', self.root / 'timed-snapshot', backend='python', repeats=2, warmups=0)
+        self.assertEqual(load(snapshot_path)['validation']['status'], 'passed')
+        pairs = analyze([snapshot_path], baseline='baseline')['comparisons']
+        self.assertTrue(pairs)
+        for pair in pairs:
+            self.assertEqual(pair['status'], 'suppressed')
+            self.assertEqual(pair['pairs'], [])
+            self.assertTrue(any(reason.startswith('Fixed harness') and 'command_files' in reason
+                                for reason in pair['reasons']), pair['reasons'])
+
+    def test_capture_under_a_path_with_spaces_keeps_one_runtime_context(self):
+        for label in self.packages:
+            self.change(label, lambda suite: suite['tasks'][0]['argv'].append('--state={workdir}/state'))
+        path = assemble(self.root / 'perf runs' / 'assembled', self.packages)
+        snapshot_path = run(path / 'suite.json', self.root / 'perf runs' / 'snapshot', backend='python',
+                            repeats=2, warmups=1)
+        analysis = analyze([snapshot_path], baseline='baseline')
+        for item in analysis['series']:
+            runtime = item['history']['context']['runtime']
+            self.assertEqual(len(runtime), 1, runtime)
+            self.assertEqual(runtime[0]['command'][-2:], ['{input:value}', '--state={workdir}/state'])
+        self.assertTrue(all(pair['status'] == 'comparable' for pair in analysis['comparisons']),
+                        [pair['reasons'] for pair in analysis['comparisons']])
+
+    def test_suite_dir_references_with_repeated_separators_are_normalized(self):
+        root = self.root / 'package'
+        files = {'validate.py': '1' * 64}
+        task = {'argv': ['{tool:python}', '{suite_dir}//validate.py'],
+                'validation_command': ['{tool:python}', '{suite_dir}///./validate.py']}
+        self.assertEqual(variants._harness(task, root, files)['files'], {'validate.py': '1' * 64})
+        for reference in ('{suite_dir}//../validate.py', '{suite_dir}/a//..//../validate.py'):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(SchemaError, 'escapes its package'):
+                    variants._harness({'argv': ['{tool:python}', reference]}, root, files)
 
     def test_all_variant_unsupported_and_censored_records_remain_visible(self):
         for label in self.packages:
