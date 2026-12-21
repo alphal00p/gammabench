@@ -37,6 +37,14 @@ let
     nar_hash = gammaloop.narHash;
     store_path = "${gammaloop}";
   };
+  # The measured binary crate's own edition (gammaloop-api declares 2021,
+  # unlike the workspace default), or the workspace's when it inherits it.
+  apiPackage = (builtins.fromTOML (builtins.readFile (gammaloop + "/crates/gammaloop-api/Cargo.toml"))).package;
+  edition =
+    if builtins.isAttrs apiPackage.edition then
+      (builtins.fromTOML (builtins.readFile (gammaloop + "/Cargo.toml"))).workspace.package.edition
+    else
+      apiPackage.edition;
   # GammaLoop's own [profile.release]: fat LTO, other settings at Cargo
   # defaults (opt-level 3, 16 codegen units, no debug info).
   profile = {
@@ -45,7 +53,7 @@ let
     lto = "fat";
     codegen_units = 16;
     debug = false;
-    edition = "2024";
+    inherit edition;
   };
   cargoVendorDir = craneLib.vendorCargoDeps { cargoLockContents = lockContents; };
   commonArgs = {
@@ -143,15 +151,16 @@ mkBenchmark {
   subjects.gammaloop = "gammaloop-evaluators";
   build = {
     inherit profile;
+    # The measured revision's own Cargo.lock is part of its source tree and
+    # NAR hash, which move with the subject; it is not a fixed build setting.
     adapter = {
       path = toString cli;
       derivation = builtins.unsafeDiscardStringContext cli.drvPath;
-      cargo_lock_sha256 = builtins.hashString "sha256" lockContents;
     };
   };
   comparisonContext = {
-    # The measured revision's own Cargo.lock belongs to its source identity;
-    # only the harness, cards, fixtures and build settings must match.
+    # The measured revision's own sources and Cargo.lock move with the subject;
+    # the harness, definition, cards, fixtures, reference and build settings must match.
     inherit profile;
     inherit (infrastructure)
       toolchain
@@ -161,7 +170,9 @@ mkBenchmark {
       ;
     benchmark_definition_sha256 = builtins.hashFile "sha256" (source + "/suite.json");
     python = toString python;
-    validator_sha256 = builtins.hashFile "sha256" (source + "/validate.py");
+    # The timed process is GammaLoop's own CLI; the validator is this suite's
+    # only harness code. Revision pairs and history lines require it unchanged.
+    harness_sha256 = builtins.hashFile "sha256" (source + "/validate.py");
     reference_sha256 = builtins.hashFile "sha256" (source + "/reference.json");
     cards_sha256 = lib.genAttrs cards (file: builtins.hashFile "sha256" (source + "/cards/${file}"));
     fixtures_sha256 = lib.genAttrs fixtures (file: builtins.hashFile "sha256" (source + "/fixtures/${file}"));

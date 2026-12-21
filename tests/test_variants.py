@@ -55,11 +55,11 @@ class VariantTests(unittest.TestCase):
         write_json(path, suite)
 
     def test_copies_and_namespaces_without_changing_package_evidence(self):
+        for label in self.packages:
+            self.change(label, lambda suite: suite['tasks'][0].update(
+                environment={'SOURCE_LITERAL': '{source:python}'}))
         before = {label: {path.name: path.read_bytes() for path in package.iterdir()}
                   for label, package in self.packages.items()}
-        self.change('baseline', lambda suite: suite['tasks'][0].update(
-            environment={'SOURCE_LITERAL': '{source:python}'}))
-        before['baseline']['suite.json'] = (self.packages['baseline'] / 'suite.json').read_bytes()
         path = assemble(self.destination, self.packages)
         suite = json.loads((path / 'suite.json').read_text())
         self.assertEqual(suite['metrics'], validate_suite(example_suite())['metrics'])
@@ -74,7 +74,8 @@ class VariantTests(unittest.TestCase):
             for name, data in before[label].items():
                 self.assertEqual((path / 'variants' / label / name).read_bytes(), data)
                 self.assertEqual((self.packages[label] / name).read_bytes(), data)
-        self.assertEqual(suite['tasks'][0]['environment']['SOURCE_LITERAL'], '{source:baseline.python}')
+        self.assertEqual([task['environment']['SOURCE_LITERAL'] for task in suite['tasks']],
+                         ['{source:baseline.python}', '{source:candidate.python}'])
         receipt = json.loads((path / 'nix-build-receipt.json').read_text())
         self.assertEqual(receipt['subjects'], {})
         self.assertEqual(set(receipt['sources']), {'baseline.engine', 'candidate.engine'})
@@ -136,7 +137,12 @@ class VariantTests(unittest.TestCase):
                    lambda suite: suite['contracts']['compute']['included'].append('extra work'),
                    lambda suite: suite['metrics']['compute_ns'].update(scope='different interval'),
                    lambda suite: suite['tasks'][0].update(case='different'),
-                   lambda suite: suite['tasks'][0].update(id='different')]
+                   lambda suite: suite['tasks'][0].update(id='different'),
+                   # Revisions share the timed command, validator invocation and controls.
+                   lambda suite: suite['tasks'][0]['argv'].append('--no-save-state'),
+                   lambda suite: suite['tasks'][0]['validation_command'].append('--lenient'),
+                   lambda suite: suite['tasks'][0].update(environment={'RAYON_NUM_THREADS': '8'}),
+                   lambda suite: suite['tasks'][0].update(timeout_seconds=1)]
         for operation in changes:
             with self.subTest(change=operation):
                 (self.packages['candidate'] / 'suite.json').write_bytes(original)
@@ -144,6 +150,22 @@ class VariantTests(unittest.TestCase):
                 with self.assertRaises(SchemaError):
                     assemble(self.destination, self.packages)
                 self.assertFalse(self.destination.exists())
+
+    def test_rejects_differing_packaged_harness_files(self):
+        for name in ('driver.py', 'validate.py'):
+            with self.subTest(file=name):
+                path = self.packages['candidate'] / name
+                original = path.read_bytes()
+                path.write_bytes(original + b'# weakened\n')
+                try:
+                    with self.assertRaisesRegex(SchemaError, 'harness'):
+                        assemble(self.destination, self.packages)
+                    self.assertFalse(self.destination.exists())
+                finally:
+                    path.write_bytes(original)
+        # Unreferenced package files remain evidence rather than a harness identity.
+        (self.packages['candidate'] / 'notes.txt').write_text('candidate only')
+        self.assertTrue(assemble(self.destination, self.packages).is_dir())
 
     def test_requires_realized_hash_pinned_executables_and_receipts(self):
         original = (self.packages['candidate'] / 'suite.json').read_bytes()

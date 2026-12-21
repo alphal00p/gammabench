@@ -113,6 +113,10 @@ def _runtime_value(value: str, task: dict, record: dict, bindings: dict, label: 
     work = f"/tasks/{task['id']}/{record['phase']}-{record['repeat']:04d}/work"
     if value.startswith("/") and value.endswith(work):
         return "{workdir}"
+    # Paths inside the per-sample work directory (state directories, staged
+    # copies of inputs) keep only their location relative to {workdir}.
+    if value.startswith("/") and work + "/" in value:
+        return "{workdir}" + value[value.index(work + "/") + len(work):]
     for name in task["tool_ids"]:
         binding = bindings.get(name, {})
         original = name.removeprefix(label + ".") if label else name
@@ -297,3 +301,40 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     if errors:
         result["context"]["unknown"] = snapshot["id"] + ":" + task["id"]
     return result
+
+
+# Everything that must stay fixed when only the mapped subject source moves:
+# the retained harness hashes, other sources, build settings, fixed helper
+# executables and the normalized task declaration (timed argv, validation
+# command, environment, witnesses and timeout).
+HARNESS_FIELDS = ("subject", "project", "fixed_sources", "build", "fixed_executables",
+                  "comparison_context", "declaration", "explicit_environment", "contract")
+
+
+def _harness(history) -> tuple[tuple, dict] | None:
+    if not isinstance(history, dict) or history.get("kind") != "nix-build":
+        return None
+    context, evidence = history.get("context", {}), history.get("evidence", {})
+    if not isinstance(context, dict) or not isinstance(evidence, dict) or not evidence.get("original_task"):
+        return None
+    role = (context.get("suite"), evidence.get("original_task"), evidence.get("original_variant"))
+    runtime = context.get("runtime") if isinstance(context.get("runtime"), list) else []
+    inputs = sorted({_canonical({key: value.get(key) for key in ("input_hashes", "receipt_inputs")})
+                     for value in runtime if isinstance(value, dict)})
+    return role, {**{field: context.get(field) for field in HARNESS_FIELDS}, "inputs": inputs}
+
+
+def revision_pair_reason(left, right) -> str | None:
+    """Reject a revision pair of one original task whose fixed harness differs.
+
+    Different tasks of one capture (other engines or implementation variants)
+    legitimately declare different commands and are left to the semantic gates.
+    """
+    a, b = _harness(left), _harness(right)
+    if a is None or b is None or a[0] != b[0]:
+        return None
+    if _canonical(a[1]) != _canonical(b[1]):
+        differing = sorted(key for key in a[1] if _canonical(a[1][key]) != _canonical(b[1][key]))
+        return ("Fixed harness, task declaration or build context differs between revisions of one task: "
+                + ", ".join(differing) + ".")
+    return None

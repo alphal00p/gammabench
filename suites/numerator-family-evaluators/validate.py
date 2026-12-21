@@ -128,9 +128,15 @@ def inspected_value(path: Path) -> list[float]:
     result = evaluation["integrand_result"]
     jacobian = evaluation["parameterization_jacobian"]
     if isinstance(result, dict):
+        if set(result) != {"re", "im"}:
+            fail(f"{path.name}: unexpected inspect output structure")
         result = [result["re"], result["im"]]
     if not isinstance(result, list) or len(result) != 2 or not finite_number(jacobian):
         fail(f"{path.name}: unexpected inspect output structure")
+    # Check every raw component before scaling: JSON booleans, strings and
+    # non-finite values must not turn into numbers by multiplication.
+    if any(not finite_number(component) for component in result):
+        fail(f"{path.name}: integrand components must be finite JSON numbers")
     value = [component * jacobian for component in result]
     if any(not finite_number(v) for v in value) or math.hypot(*value) == 0:
         fail(f"{path.name}: integrand value must be finite and nonzero")
@@ -188,6 +194,13 @@ def main() -> None:
     inspect_card.write_text("commands = " + json.dumps(commands) + "\n")
     run([gammaloop, "--read-only-state", "-n", "-s", str(state), str(inspect_card)], work / "inspect.log", work)
 
+    # Exactly the requested evaluations: no missing, extra or nested outputs.
+    expected = {f"{method}-{index}.json" for method in case["evaluator_methods"]
+                for index in range(len(case["points"]))}
+    found = {path.name for path in outputs.iterdir()}
+    if found != expected or any(not (outputs / name).is_file() or (outputs / name).is_symlink() for name in found):
+        fail(f"inspect outputs must be exactly {sorted(expected)}; "
+             f"missing {sorted(expected - found)}, unexpected {sorted(found - expected)}")
     observed = {method: [inspected_value(outputs / f"{method}-{index}.json")
                          for index in range(len(case["points"]))]
                 for method in case["evaluator_methods"]}

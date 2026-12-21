@@ -14,6 +14,10 @@ from .schema import IDENTIFIER, SHA256, SchemaError, validate_suite
 from .snapshot import sha256, write_json
 
 BINDING = re.compile(r"\{(tool|source):([A-Za-z0-9_.-]+)\}")
+SUITE_FILE = re.compile(r"\{suite_dir\}/([A-Za-z0-9_.+-]+(?:/[A-Za-z0-9_.+-]+)*)")
+# Revision variants differ only in their measured sources and built tools.
+DECLARATION = ("tool_ids", "inputs", "workload_inputs", "argv", "validation_command", "environment",
+               "expected", "equivalence_fields", "validation_equivalence_fields", "timeout_seconds")
 
 
 def _inventory(root: Path) -> dict[str, str]:
@@ -26,6 +30,24 @@ def _inventory(root: Path) -> dict[str, str]:
         elif not path.is_dir():
             raise SchemaError(f"unsupported variant package fixture: {path}")
     return files
+
+
+def _harness(task: dict, root: Path, files: dict[str, str]) -> dict:
+    """The package-relative declaration and the packaged harness files it runs."""
+    def local(value):
+        if isinstance(value, str):
+            value = value.replace(str(root) + "/", "{suite_dir}/")
+            return "{suite_dir}" if value == str(root) else value
+        if isinstance(value, list):
+            return [local(item) for item in value]
+        if isinstance(value, dict):
+            return {key: local(item) for key, item in value.items()}
+        return value
+    declaration = {key: local(task[key]) for key in DECLARATION if key in task}
+    referenced = {match for value in (declaration.get(key) for key in ("argv", "validation_command", "environment"))
+                  for text in (value.values() if isinstance(value, dict) else value or [])
+                  for match in SUITE_FILE.findall(text)}
+    return {"declaration": declaration, "files": {name: files.get(name) for name in sorted(referenced)}}
 
 
 def _rewrite(value, label: str, package: Path):
@@ -92,13 +114,17 @@ def assemble(destination: str | Path, variants: dict[str, str | Path], *,
                 raise SchemaError("variant packages require realized absolute executable paths and SHA-256 pins")
             if sha256(path) != tool["sha256"]:
                 raise SchemaError("variant package executable does not match its SHA-256 pin")
+        files = _inventory(root)
         packages.append({"label": label, "root": root, "definition": definition,
-                         "receipt": receipt, "tasks": tasks, "files": _inventory(root)})
+                         "receipt": receipt, "tasks": tasks, "files": files,
+                         "harness": {task["id"]: _harness(task, root, files) for task in tasks}})
     task_identity = {task["id"]: (task["case"], task["engine"], task["contract"])
                      for task in packages[0]["tasks"]}
     if any({task["id"]: (task["case"], task["engine"], task["contract"])
             for task in package["tasks"]} != task_identity for package in packages[1:]):
         raise SchemaError("selected task case, engine and contract identities must match across variants")
+    if any(package["harness"] != packages[0]["harness"] for package in packages[1:]):
+        raise SchemaError("variant packages require identical task commands, validators and packaged harness files")
     suite = copy.deepcopy(reference)
     suite.update(tools={}, tasks=[], unsupported=[], qualification_censored=[],
                  nix_build_receipt="nix-build-receipt.json")

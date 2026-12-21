@@ -161,6 +161,47 @@ class NixHistoryTests(unittest.TestCase):
         self.assertEqual(a["history"]["evidence"]["original_task"], "generate")
         self.assertEqual(a["history"]["evidence"]["original_variant"], "native")
 
+    def test_workdir_descendants_normalize_across_repeats(self):
+        def workdir(snapshot, suite):
+            for task in suite["tasks"]:
+                task["argv"] += ["-s", "{workdir}/state", "{workdir}/card.toml"]
+            for record in snapshot["records"]:
+                work = (f"/tmp/stage-{snapshot['id']}/tasks/{record['task']}/"
+                        f"{record['phase']}-{record['repeat']:04d}/work")
+                record["command"] += ["-s", work + "/state", work + "/card.toml"]
+                record["command_files_sha256"][work + "/card.toml"] = "6" * 64
+        a = self.first(self.capture(change=workdir))["history"]
+        b = self.first(self.capture("b" * 40, change=workdir))["history"]
+        self.assertEqual(a["reason"], "")
+        self.assertEqual(a["context"], b["context"])
+        runtime = a["context"]["runtime"]
+        self.assertEqual(len(runtime), 1)
+        self.assertEqual(runtime[0]["command"][-3:], ["-s", "{workdir}/state", "{workdir}/card.toml"])
+        self.assertEqual(runtime[0]["command_files"], {"{workdir}/card.toml": "6" * 64})
+
+    def test_revision_pairs_require_an_identical_fixed_harness(self):
+        def completion(change=None):
+            analysis = analyze(self.capture(paired=True, change=change), baseline="parent")
+            return next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+        self.assertEqual(completion()["status"], "comparable")
+        def flag(snapshot, suite):
+            suite["tasks"][1]["argv"].append("--no-save-state")
+        def validator(snapshot, suite):
+            receipt = snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]["receipt"]
+            receipt["comparison_context"]["harness_sha256"] = "9" * 64
+        def threads(snapshot, suite):
+            suite["tasks"][1]["environment"]["RAYON_NUM_THREADS"] = "8"
+        def profile(snapshot, suite):
+            receipt = snapshot["provenance"]["nix_build"]["build"]["variants"]["candidate"]["receipt"]
+            receipt["build"]["profile"] = {"opt_level": 1, "lto": "thin"}
+        for mutate, field in ((flag, "declaration"), (validator, "comparison_context"),
+                              (threads, "declaration"), (profile, "build")):
+            with self.subTest(change=mutate.__name__):
+                pair = completion(mutate)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertTrue(any("Fixed harness" in reason and field in reason for reason in pair["reasons"]))
+                self.assertEqual(pair["pairs"], [])
+
     def test_fixed_sources_build_harness_metric_and_actual_runtime_changes_split(self):
         reference = self.first(self.capture())["history"]["context"]
         def dependency(snap, suite):

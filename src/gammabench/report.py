@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 from . import __version__
 from .snapshot import load
-from .history_context import project_history
+from .history_context import project_history, revision_pair_reason
 from .metadata import field_definitions, metadata_values, project_implementation, semantic_metadata
 
 
@@ -254,6 +254,11 @@ def _compare(left: dict[str, Any], right: dict[str, Any], snapshots: dict[str, A
     gate_reason = _pair_gate(left, right, snapshots)
     if gate_reason:
         reasons.append(gate_reason)
+    # Revisions of one packaged task must share their timed command, validator
+    # and every other retained harness identity; only the subject may move.
+    harness_reason = revision_pair_reason(left.get("history"), right.get("history"))
+    if harness_reason:
+        reasons.append(harness_reason)
     rounds_a, errors_a = _rounds(left, a)
     rounds_b, errors_b = _rounds(right, b)
     reasons.extend(errors_a + errors_b)

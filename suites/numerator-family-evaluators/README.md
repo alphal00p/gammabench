@@ -76,9 +76,14 @@ Select cases with `--task`, for example `--task gl297-nnlo-thresholds`.
 
 ## Compare GammaLoop revisions
 
-Override only `gammaloop-evaluators` with a full commit. The cards, fixtures,
-references and validator stay fixed; the comparison context records each
-revision's `Cargo.lock` digest with its source.
+Override only `gammaloop-evaluators` with a full commit. Each revision's
+`Cargo.lock` belongs to its source tree and NAR hash, which move with it.
+Everything else is fixed harness: the comparison context records the SHA-256
+of `suite.json` (timed command, validation command, controls), `validate.py`
+(`harness_sha256`), the reference, cards, fixtures and the build profile.
+`gammabench variants` rejects packages whose task declarations or packaged
+validator differ, and the report suppresses the paired ratio and splits the
+commit history of revisions whose retained harness identity differs.
 
 ```sh
 nix build .#numerator-family-evaluators --out-link result-main
