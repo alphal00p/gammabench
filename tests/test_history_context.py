@@ -703,6 +703,86 @@ class NixHistoryTests(unittest.TestCase):
         self.assertTrue(any("Fixed harness" in reason and "fixed_executables" in reason
                             for reason in pair["reasons"]), pair["reasons"])
 
+    def test_literal_receipt_executables_are_verified_when_no_selected_task_binds_them(self):
+        # The receipt declares the helper, but the task declaring it was not
+        # selected, so the capture retains no binding: only its literal path.
+        path, digest = "/nix/store/shared-helper/bin/helper", "6" * 64
+        def completion(argument, *, found=None, bound_path=None):
+            def unselected(snapshot, suite):
+                variants = snapshot["provenance"]["nix_build"]["build"]["variants"]
+                for label, variant in variants.items():
+                    helper = {"path": path, "sha256": digest}
+                    variant["receipt"]["build"]["executables"]["helper"] = helper
+                    if bound_path:
+                        name = label + ".helper"
+                        suite["tools"][name] = {"kind": "executable", "version": "helper 1", **helper}
+                        snapshot["tools"][name] = {"kind": "executable", "tool_path": bound_path, **helper}
+                for task in suite["tasks"]:
+                    task["validation_command"] = [*task["argv"], argument]
+                for record in snapshot["records"]:
+                    if record["phase"] == "validation":
+                        record["command"].append(argument)
+                        if found:
+                            record["command_files_sha256"][bound_path or path] = found
+            capture = self.capture(paired=True, change=unselected)
+            self.assertEqual(any(name.endswith("helper") for name in load(capture)["tools"]), bool(bound_path))
+            analysis = analyze(capture, baseline="parent")
+            pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+            history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+            return pair, history
+        unhashed = "The validation command lacks the content hash of a Nix-built executable it names."
+        differs = "Validation command content differs from its Nix executable receipt."
+        for name, argument, found, message in (
+                ("embedded and unhashed", "--reference=" + path, None, unhashed),
+                ("whole and unhashed", path, None, unhashed),
+                ("embedded with other content", "--reference=" + path, "9" * 64, differs),
+                ("whole with other content", path, "9" * 64, differs)):
+            with self.subTest(helper=name):
+                pair, history = completion(argument, found=found)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(pair["pairs"], [])
+                self.assertEqual(history["evidence"]["executable_verification"], [message])
+                for side in ("baseline: ", "candidate: "):
+                    self.assertTrue(any(side in reason and message in reason.split(side, 1)[1]
+                                        for reason in pair["reasons"]), pair["reasons"])
+        # Verified content stays comparable, held fixed by its literal path, and
+        # is found under the resolved path when a retained binding records one.
+        for bound_path in (None, "/nix/store/shared-helper/bin/helper-1.0"):
+            with self.subTest(bound_path=bound_path):
+                pair, history = completion(path, found=digest, bound_path=bound_path)
+                self.assertEqual(pair["status"], "comparable", pair["reasons"])
+                self.assertEqual(history["reason"], "")
+                self.assertEqual(history["context"]["validation"][0]["command_files"], {bound_path or path: digest})
+
+    def test_environment_overrides_replace_the_tools_a_task_names(self):
+        def completion(overrides, value):
+            def environment(snapshot, suite):
+                snapshot["provenance"]["explicit_environment"] = overrides
+                for task in suite["tasks"]:
+                    name = task["id"].split(".")[0] + ".helper"
+                    # Declared by the suite, but by no selected task, so unbound.
+                    suite["tools"][name] = {"kind": "executable", "version": "helper 1",
+                                            "path": "/nix/store/shared-helper/bin/helper", "sha256": "6" * 64}
+                    task["environment"]["HELPER"] = "{tool:" + name + "}"
+                for record in snapshot["records"]:
+                    record["environment"]["HELPER"] = value
+            analysis = analyze(self.capture(paired=True, change=environment), baseline="parent")
+            pair = next(pair for pair in analysis["comparisons"] if pair["metric"] == "completion_ns")
+            history = next(item for item in analysis["series"] if item["metric"] == "completion_ns")["history"]
+            return pair, history
+        pair, history = completion({"HELPER": "disabled"}, "disabled")
+        self.assertEqual(pair["status"], "comparable", pair["reasons"])
+        self.assertEqual(history["reason"], "")
+        self.assertEqual(history["evidence"]["executable_verification"], [])
+        # Without that override, or when one names a tool itself, it is required.
+        helper = "/nix/store/shared-helper/bin/helper"
+        for overrides in ({}, {"OTHER": "disabled"}, {"HELPER": "{tool:other}"}):
+            with self.subTest(overrides=overrides):
+                pair, history = completion(overrides, helper)
+                self.assertEqual(pair["status"], "suppressed")
+                self.assertEqual(history["evidence"]["executable_verification"],
+                                 ["A task executable binding does not match its Nix receipt executable."])
+
     def test_tools_undeclared_by_a_receipt_without_executables_stay_in_the_fixed_harness(self):
         def undeclared(snapshot, suite):
             for variant in snapshot["provenance"]["nix_build"]["build"]["variants"].values():

@@ -186,13 +186,16 @@ def _suite_root(task: dict, record: dict) -> list[str]:
     return []
 
 
-def _referenced_tools(task: dict) -> list[str]:
+def _referenced_tools(task: dict, overrides: dict) -> list[str]:
     """Every tool this task uses: its declared ids, then others its templates name.
 
     The runner expands `{tool:...}` from the bindings of all selected tasks,
-    so a template can name a tool that only another task declares.
+    so a template can name a tool that only another task declares. It applies
+    the capture's environment overrides first, so a replaced declaration is
+    never expanded.
     """
-    templates = [task.get(key) for key in ("argv", "validation_command", "environment")]
+    environment = {**(task.get("environment") or {}), **overrides}
+    templates = [task.get("argv"), task.get("validation_command"), environment]
     return list(dict.fromkeys([*task["tool_ids"], *_TOOL.findall(_canonical(templates))]))
 
 
@@ -207,7 +210,15 @@ def _bound_executable(executables: dict, bindings: dict, name: str, label: str) 
     return executable
 
 
-def _executable_failures(task: dict, record: dict, bound_executables: dict, bound_tools: dict,
+def _path_forms(path: str) -> tuple[str, ...]:
+    """A path as named and as resolved, which is how command file digests are keyed."""
+    try:
+        return (path, str(Path(path).resolve())) if path.startswith("/") else (path,)
+    except (OSError, ValueError):
+        return (path,)
+
+
+def _executable_failures(task: dict, record: dict, receipt_executables: dict, bound_tools: dict,
                          declares: bool, host: dict) -> list[str]:
     """Checks of this record's executed program and Nix-built executables.
 
@@ -217,9 +228,11 @@ def _executable_failures(task: dict, record: dict, bound_executables: dict, boun
     and content. Every built executable the command names, by its expanded
     path or by a `{tool:...}` placeholder, whole or embedded in a larger
     argument such as `--reference=...`, must have its actual content hash,
-    which must match its receipt. `bound_executables` and `bound_tools` cover
-    all of the receipt's tool bindings, including those other tasks declare;
-    a placeholder outside them fails when the receipt declares executables.
+    which must match its receipt. `receipt_executables` covers every executable
+    path the receipt declares, whether or not the capture selected a task that
+    binds it. `bound_tools` covers all of the receipt's tool bindings, including
+    those other tasks declare; a placeholder outside them fails when the
+    receipt declares executables.
     """
     validation = record.get("phase") == "validation"
     phase = "validation" if validation else "measured"
@@ -228,24 +241,21 @@ def _executable_failures(task: dict, record: dict, bound_executables: dict, boun
     declared = [token for token in declared if isinstance(token, str)] if isinstance(declared, list) else []
     runner_python = bool(declared) and declared[0] == "{python}"
     failures = []
-    def forms(path):
-        # Command file digests are keyed by resolved paths.
-        try:
-            return (path, str(Path(path).resolve())) if path.startswith("/") else (path,)
-        except (OSError, ValueError):
-            return (path,)
     def digest(path):
-        return next((files[form] for form in forms(path) if form in files), None)
+        # A declared executable and its binding can name one file by two paths.
+        executable = receipt_executables.get(path)
+        aliases = [alias for alias, value in receipt_executables.items() if value is executable]
+        return next((files[form] for form in (*_path_forms(path), *aliases) if form in files), None)
     if not SHA256.fullmatch(str(digest(command[0]) or "")):
         failures.append("The " + phase + " command lacks its actual executable content hash.")
     elif runner_python:
         if command[0] != host.get("python_executable") or digest(command[0]) != host.get("python_sha256"):
             failures.append("The " + phase + " program is not the Python interpreter its capture host records.")
-    elif declares and not any(form in bound_executables for form in forms(command[0])):
+    elif declares and not any(form in receipt_executables for form in _path_forms(command[0])):
         failures.append("The " + phase + " program is not an executable bound to its Nix receipt.")
     # Expanded executable paths, whole or after a delimiter such as `=`.
     pieces = [piece for token in command for piece in [token, *_SEGMENT.split(token)] if piece]
-    required = {form for piece in pieces for form in forms(piece) if form in bound_executables}
+    required = {form for piece in pieces for form in _path_forms(piece) if form in receipt_executables}
     named = {match[1] for token in declared for match in _TOOL.finditer(token)}
     required |= {bound_tools[name] for name in named if name in bound_tools}
     if declares and not named <= bound_tools.keys():
@@ -254,7 +264,7 @@ def _executable_failures(task: dict, record: dict, bound_executables: dict, boun
         found = digest(path)
         if found is None:
             failures.append("The " + phase + " command lacks the content hash of a Nix-built executable it names.")
-        elif bound_executables[path].get("sha256") != found:
+        elif receipt_executables[path].get("sha256") != found:
             failures.append(("Validation" if validation else "Measured")
                             + " command content differs from its Nix executable receipt.")
     return failures
@@ -319,7 +329,8 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
     receipt, label, package, original_task, implementation = selected
     # Tools that only a template names are used like the declared ones: they
     # are bound to the receipt, held fixed and normalized identically.
-    task = {**task, "tool_ids": _referenced_tools(task)}
+    overrides = snapshot.get("provenance", {}).get("explicit_environment")
+    task = {**task, "tool_ids": _referenced_tools(task, overrides if isinstance(overrides, dict) else {})}
     receipt_digest = (outer_receipt["build"]["variants"][label].get("receipt_sha256") if label else
                       snapshot.get("provenance", {}).get("nix_build_receipt_sha256"))
     if not isinstance(receipt_digest, str) or not SHA256.fullmatch(receipt_digest):
@@ -404,9 +415,13 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             moving = isinstance(adapter_path, str) and adapter_path and (path == adapter_path or path.startswith(adapter_path + "/"))
             if not moving:
                 fixed_executables[original] = {**executable, "resolved_path": binding["tool_path"]}
-    # Commands are verified against every binding of this receipt, not only
-    # those of this task: another selected task may supply a tool it names.
-    receipt_tools, receipt_executables = {}, {}
+    # Commands are verified against every executable this receipt declares and
+    # every binding of it, not only those of this task: a command can name one
+    # that another task supplies, or literally one that no selected task binds.
+    receipt_tools = {}
+    receipt_executables = {form: executable for executable in executables.values()
+                           if isinstance(executable.get("path"), str) and executable["path"].startswith("/")
+                           for form in _path_forms(executable["path"])}
     for name, binding in bindings.items():
         executable = _bound_executable(executables, bindings, name, label) \
             if not label or name.startswith(label + ".") else None
@@ -431,7 +446,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             unverified += _executable_failures(task, record, receipt_executables, receipt_tools, declares, capture_host)
             unverified += ["Measured command content differs from its Nix executable receipt."
                            for path, digest in record["command_files_sha256"].items()
-                           if path in bound_executables and bound_executables[path].get("sha256") != digest]
+                           if path in receipt_executables and receipt_executables[path].get("sha256") != digest]
         if (not executed or not all(key in record for key in ("environment", "cpu", "measurement_backend"))
                 or not isinstance(record.get("environment"), dict)
                 or any(not isinstance(value, str) for value in record.get("environment", {}).values())):
@@ -477,7 +492,7 @@ def project_history(snapshot: dict, task: dict, metric: str, definition: dict,
             unverified += _executable_failures(task, record, receipt_executables, receipt_tools, declares, capture_host)
             unverified += ["Validation command content differs from its Nix executable receipt."
                            for path, digest in record["command_files_sha256"].items()
-                           if path in bound_executables and bound_executables[path].get("sha256") != digest]
+                           if path in receipt_executables and receipt_executables[path].get("sha256") != digest]
         if (not executed or not isinstance(record.get("environment"), dict)
                 or any(not isinstance(value, str) for value in record["environment"].values())):
             errors.append("Executed validation command, environment or file content evidence is missing.")
