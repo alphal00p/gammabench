@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "id": "linux-thp-policy",
+  "description": "Kernel cost of allocator-like anonymous-memory churn under a process Transparent Huge Page policy: the kernel default (the gammaloop CLI before PR #430, or --allow-thp) versus GammaLoop PR #430's .init_array.00101 constructor that calls prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0) before main. Both binaries come from one source and must leave bitwise identical arena contents. Linux only.",
+  "contracts": {
+    "anonymous-arena-churn-v1": {
+      "description": "Map 2 MiB-aligned anonymous arenas advised MADV_HUGEPAGE, fault and fill them with a deterministic pattern, release a fragmented 1 MiB of every 2 MiB stride with MADV_DONTNEED, refault and rewrite it, fold all contents and unmap, for every timed round. The fold checksum is identical for every policy.",
+      "included": [
+        "mmap, alignment trimming, madvise(MADV_HUGEPAGE), page faults (including huge-page allocation, compaction and fallback) and filling every arena of every timed round",
+        "madvise(MADV_DONTNEED) releases, splitting any huge page they cut, and refaulting the released pages",
+        "Folding the arena contents and munmap",
+        "sys_ns and minor_faults: getrusage(RUSAGE_SELF) deltas across the same timed rounds"
+      ],
+      "excluded": [
+        "Process startup and the pre-main constructor's getenv and prctl (thp-disabled)",
+        "Reading THP_enabled from /proc/self/status and the host THP settings",
+        "One untimed probe round of the same work, sampling AnonHugePages from /proc/self/smaps_rollup while its arenas are faulted",
+        "Printing RESULT"
+      ]
+    }
+  },
+  "metrics": {
+    "alloc_churn_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "Monotonic wall time of all timed arena rounds",
+      "result_field": "alloc_churn_ns"
+    },
+    "sys_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "Kernel CPU time (ru_stime) of the process across the timed rounds",
+      "result_field": "sys_ns"
+    },
+    "minor_faults": {
+      "unit": "count",
+      "direction": "lower",
+      "scope": "Minor page faults (ru_minflt) across the timed rounds",
+      "result_field": "minor_faults"
+    },
+    "peak_rss_bytes": {
+      "unit": "bytes",
+      "direction": "lower",
+      "scope": "Process resident-set high-water mark (ru_maxrss) at exit, including the probe round",
+      "result_field": "peak_rss_bytes"
+    }
+  },
+  "tools": {
+    "driver-thp-allowed": {
+      "kind": "executable",
+      "path": "./driver-thp-allowed",
+      "version": "gammabench-linux-thp-policy driver 1 (thp-allowed)",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    },
+    "driver-thp-disabled": {
+      "kind": "executable",
+      "path": "./driver-thp-disabled",
+      "version": "gammabench-linux-thp-policy driver 1 (thp-disabled)",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "arena-churn-256m-thp-allowed",
+      "case": "arena-churn-256m",
+      "engine": "anonymous-arena-churn",
+      "variant": "thp-allowed",
+      "contract": "anonymous-arena-churn-v1",
+      "metadata": {
+        "implementation.way": "thp-allowed",
+        "implementation.way_label": "Kernel THP policy (pre-#430 / --allow-thp)"
+      },
+      "tool_ids": [
+        "driver-thp-allowed"
+      ],
+      "inputs": {
+        "case.txt": "cases/arena-churn-256m.txt"
+      },
+      "expected": {
+        "variant": "thp-allowed",
+        "thp_disable_ctor": false,
+        "thp_policy_status": "default",
+        "thp_enabled": 1,
+        "arenas": 4,
+        "arena_bytes": 16777216,
+        "rounds": 4,
+        "mapped_bytes": 268435456,
+        "released_bytes": 134217728,
+        "checksum": "3222be98c3a716e5"
+      },
+      "equivalence_fields": [
+        "arenas",
+        "arena_bytes",
+        "rounds",
+        "mapped_bytes",
+        "released_bytes",
+        "checksum"
+      ],
+      "argv": [
+        "{tool:driver-thp-allowed}",
+        "arena-churn-256m.txt"
+      ]
+    },
+    {
+      "id": "arena-churn-256m-thp-disabled",
+      "case": "arena-churn-256m",
+      "engine": "anonymous-arena-churn",
+      "variant": "thp-disabled",
+      "contract": "anonymous-arena-churn-v1",
+      "metadata": {
+        "implementation.way": "thp-disabled",
+        "implementation.way_label": "Early PR_SET_THP_DISABLE constructor (PR #430)"
+      },
+      "tool_ids": [
+        "driver-thp-disabled"
+      ],
+      "inputs": {
+        "case.txt": "cases/arena-churn-256m.txt"
+      },
+      "expected": {
+        "variant": "thp-disabled",
+        "thp_disable_ctor": true,
+        "thp_policy_status": "disabled",
+        "thp_enabled": 0,
+        "probe_anon_huge_bytes": 0,
+        "arenas": 4,
+        "arena_bytes": 16777216,
+        "rounds": 4,
+        "mapped_bytes": 268435456,
+        "released_bytes": 134217728,
+        "checksum": "3222be98c3a716e5"
+      },
+      "equivalence_fields": [
+        "arenas",
+        "arena_bytes",
+        "rounds",
+        "mapped_bytes",
+        "released_bytes",
+        "checksum"
+      ],
+      "argv": [
+        "{tool:driver-thp-disabled}",
+        "arena-churn-256m.txt"
+      ]
+    }
+  ],
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.memory.arenas": {
+        "label": "Arenas per round",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      },
+      "x.memory.rounds": {
+        "label": "Timed rounds",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      },
+      "x.memory.mapped_bytes": {
+        "label": "Mapped bytes (all timed rounds)",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 0
+      }
+    },
+    "values": {
+      "operation": "memory-allocation",
+      "target": "kernel",
+      "purpose": "performance",
+      "topic": [
+        "memory"
+      ],
+      "numeric.precision": {
+        "state": "not-applicable"
+      },
+      "physics.kind": {
+        "state": "not-applicable"
+      },
+      "physics.model": {
+        "state": "not-applicable"
+      },
+      "physics.loops.amplitude": {
+        "state": "not-applicable"
+      },
+      "physics.loops.forward": {
+        "state": "not-applicable"
+      },
+      "physics.loops.fermion": {
+        "state": "not-applicable"
+      },
+      "implementation.tool_label": "Anonymous arena churn (GammaLoop #430 THP policy)",
+      "capture.threads": 1
+    },
+    "cases": {
+      "arena-churn-256m": {
+        "problem.id": "allocator-arena-churn",
+        "x.memory.arenas": 4,
+        "x.memory.rounds": 4,
+        "x.memory.mapped_bytes": 268435456
+      }
+    }
+  }
+}

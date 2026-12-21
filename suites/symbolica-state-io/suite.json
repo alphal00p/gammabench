@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "id": "symbolica-state-io",
+  "description": "Symbolica state save/load as GammaLoop's `save state` and state loading do it (crates/gammaloop-api/src/state.rs): State::export into symbolica_state.bin and State::import from it in a fresh process, through a plain File (pre-#430) or GammaLoop PR #430's 256 KiB BufWriter/BufReader. Both variants must write the identical bytes and rebuild the identical registry.",
+  "contracts": {
+    "symbolica-state-roundtrip-v1": {
+      "description": "Write the complete Symbolica registry of a GammaLoop-like symbol table to symbolica_state.bin in one process and import it into a fresh process: byte-identical files (SHA-256 and length) and an identical rebuilt registry (every symbol, attribute, tag and alias, in id order) for every variant.",
+      "included": [
+        "Export process: File::create of symbolica_state.bin, State::export of the full registry through the variant's writer, the explicit BufWriter flush (buffered-256k) and closing the file (export_ns)",
+        "Import process: File::open, State::import(.., None) through the variant's reader into a registry holding only Symbolica's built-in symbols, and closing the file (import_ns)",
+        "roundtrip_ns is export_ns + import_ns"
+      ],
+      "excluded": [
+        "Process startup and spawning the export and import child processes",
+        "Registering the symbol table and computing registry digests",
+        "Symbolica's built-in registry initialisation and licence check in the import process",
+        "Reading back and hashing the written bytes, verifying every imported symbol, removing the file",
+        "Printing RESULT",
+        "GammaLoop's other state files (model, process list, manifests) and the page-cache state of the file system"
+      ]
+    }
+  },
+  "metrics": {
+    "export_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "File::create through State::export, flush and close in the export process",
+      "result_field": "export_ns"
+    },
+    "import_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "File::open through State::import and close in a fresh import process",
+      "result_field": "import_ns"
+    },
+    "roundtrip_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "export_ns + import_ns of one sample (two processes)",
+      "result_field": "roundtrip_ns"
+    }
+  },
+  "tools": {
+    "driver": {
+      "kind": "executable",
+      "path": "./symbolica-state-io",
+      "version": "gammabench-symbolica-state-io driver 1 (symbolica community ea07d9ab)",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "symbols-5k-unbuffered-file",
+      "case": "symbols-5k",
+      "engine": "symbolica-state",
+      "variant": "unbuffered-file",
+      "contract": "symbolica-state-roundtrip-v1",
+      "metadata": {
+        "implementation.way": "unbuffered-file",
+        "implementation.way_label": "Unbuffered File (pre-#430)"
+      },
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "case.txt": "cases/symbols-5k.txt"
+      },
+      "expected": {
+        "variant": "unbuffered-file",
+        "buffer_bytes": 0,
+        "symbols": 5000,
+        "registered_symbols": 5057,
+        "builtin_symbols": 57,
+        "verified_symbols": 5000,
+        "state_bytes": 263986,
+        "state_sha256": "623577ce6ce291159096cd0ad38fb430e0b4527bcc8f6b4a971d0e87cbab3020",
+        "registry_sha256": "c0c343393eaf920b4dfd0095a1c4ae30a6e2b455c8db2ea5c08a8cec953e6caa"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "registered_symbols",
+        "verified_symbols",
+        "state_bytes",
+        "state_sha256",
+        "registry_sha256"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "run",
+        "unbuffered-file",
+        "symbols-5k.txt",
+        "{workdir}"
+      ]
+    },
+    {
+      "id": "symbols-5k-buffered-256k",
+      "case": "symbols-5k",
+      "engine": "symbolica-state",
+      "variant": "buffered-256k",
+      "contract": "symbolica-state-roundtrip-v1",
+      "metadata": {
+        "implementation.way": "buffered-256k",
+        "implementation.way_label": "256 KiB BufWriter/BufReader (PR #430)"
+      },
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "case.txt": "cases/symbols-5k.txt"
+      },
+      "expected": {
+        "variant": "buffered-256k",
+        "buffer_bytes": 262144,
+        "symbols": 5000,
+        "registered_symbols": 5057,
+        "builtin_symbols": 57,
+        "verified_symbols": 5000,
+        "state_bytes": 263986,
+        "state_sha256": "623577ce6ce291159096cd0ad38fb430e0b4527bcc8f6b4a971d0e87cbab3020",
+        "registry_sha256": "c0c343393eaf920b4dfd0095a1c4ae30a6e2b455c8db2ea5c08a8cec953e6caa"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "registered_symbols",
+        "verified_symbols",
+        "state_bytes",
+        "state_sha256",
+        "registry_sha256"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "run",
+        "buffered-256k",
+        "symbols-5k.txt",
+        "{workdir}"
+      ]
+    },
+    {
+      "id": "symbols-25k-unbuffered-file",
+      "case": "symbols-25k",
+      "engine": "symbolica-state",
+      "variant": "unbuffered-file",
+      "contract": "symbolica-state-roundtrip-v1",
+      "metadata": {
+        "implementation.way": "unbuffered-file",
+        "implementation.way_label": "Unbuffered File (pre-#430)"
+      },
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "case.txt": "cases/symbols-25k.txt"
+      },
+      "expected": {
+        "variant": "unbuffered-file",
+        "buffer_bytes": 0,
+        "symbols": 25000,
+        "registered_symbols": 25057,
+        "builtin_symbols": 57,
+        "verified_symbols": 25000,
+        "state_bytes": 1329924,
+        "state_sha256": "474d21840459fdb52f4d0ee2f07349fc72df91a7258935387c90b75cb1316c1f",
+        "registry_sha256": "1d2622f34009c3b47eca4a820f836a1e2c1c3dc246ac8261b25be186d35a1120"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "registered_symbols",
+        "verified_symbols",
+        "state_bytes",
+        "state_sha256",
+        "registry_sha256"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "run",
+        "unbuffered-file",
+        "symbols-25k.txt",
+        "{workdir}"
+      ]
+    },
+    {
+      "id": "symbols-25k-buffered-256k",
+      "case": "symbols-25k",
+      "engine": "symbolica-state",
+      "variant": "buffered-256k",
+      "contract": "symbolica-state-roundtrip-v1",
+      "metadata": {
+        "implementation.way": "buffered-256k",
+        "implementation.way_label": "256 KiB BufWriter/BufReader (PR #430)"
+      },
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "case.txt": "cases/symbols-25k.txt"
+      },
+      "expected": {
+        "variant": "buffered-256k",
+        "buffer_bytes": 262144,
+        "symbols": 25000,
+        "registered_symbols": 25057,
+        "builtin_symbols": 57,
+        "verified_symbols": 25000,
+        "state_bytes": 1329924,
+        "state_sha256": "474d21840459fdb52f4d0ee2f07349fc72df91a7258935387c90b75cb1316c1f",
+        "registry_sha256": "1d2622f34009c3b47eca4a820f836a1e2c1c3dc246ac8261b25be186d35a1120"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "registered_symbols",
+        "verified_symbols",
+        "state_bytes",
+        "state_sha256",
+        "registry_sha256"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "run",
+        "buffered-256k",
+        "symbols-25k.txt",
+        "{workdir}"
+      ]
+    }
+  ],
+  "metadata": {
+    "schema_version": 1,
+    "values": {
+      "operation": "serialization",
+      "target": "kernel",
+      "purpose": "performance",
+      "topic": [
+        "serialization"
+      ],
+      "workload.element_type": "symbolica-symbol",
+      "numeric.precision": {
+        "state": "not-applicable"
+      },
+      "physics.kind": {
+        "state": "not-applicable"
+      },
+      "physics.model": {
+        "state": "not-applicable"
+      },
+      "physics.loops.amplitude": {
+        "state": "not-applicable"
+      },
+      "physics.loops.forward": {
+        "state": "not-applicable"
+      },
+      "physics.loops.fermion": {
+        "state": "not-applicable"
+      },
+      "implementation.tool_label": "Symbolica state I/O (GammaLoop #430 harness)",
+      "capture.threads": 1
+    },
+    "cases": {
+      "symbols-5k": {
+        "problem.id": "gammaloop-like-symbol-table-5k",
+        "workload.items": 5000
+      },
+      "symbols-25k": {
+        "problem.id": "gammaloop-like-symbol-table-25k",
+        "workload.items": 25000
+      }
+    }
+  }
+}
