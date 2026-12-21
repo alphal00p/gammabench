@@ -1,15 +1,16 @@
 # Fixture attribution and provenance
 
-These five files are unmodified copies of saved GammaLoop workflow inputs from
+The first five files below are unmodified copies of saved GammaLoop workflow inputs from
 the GammaLoop repository, <https://github.com/alphal00p/gammaloop>. GammaLoop
 states that there are no usage restrictions for GammaLoop (repository
 `LICENSE`); the expressions are retained here only as frozen benchmark inputs.
 
 Copied from GammaLoop `main` at commit
 `b214f5683ab3431b9c3a3931fcc99940e3eb9c95` (2026-12-21). The bytes are
-identical at its parent `ec5210a53ada24297337aa0a6f8da92548bd321a` and at the
+identical at its parent `ec5210a53ada24297337aa0a6f8da92548bd321a`, at the
 PR #457 head `9a2027315b328ecc8786743c2f0468acc4affcd9`
-(`idenso-hygienic-dummy-scopes`).
+(`idenso-hygienic-dummy-scopes`) and at `main`
+`8cbb1f275d1ed9011bd37790292e0671e9b6c332`, which merged it.
 
 | Fixture | GammaLoop source path | Introduced in | SHA-256 |
 | --- | --- | --- | --- |
@@ -36,3 +37,19 @@ The driver rewrites the namespaces `gammalooprs::` and
 in memory before parsing, as GammaLoop's own example and chain-precheck tests
 do. The committed files are never changed, and the driver rejects any fixture
 whose SHA-256 differs from the table above.
+
+## Synthetic BMHV fixture
+
+`bmhv-separate-dirac-words.expr` (SHA-256
+`e1662498c95e7e682d729cd3c1a10fcfdffd512f5756f83a33691f5acac2d4d7`) is not a
+GammaLoop file. It was written for this suite by
+[generate_bmhv_separate_words.py](generate_bmhv_separate_words.py) (Python
+standard library; `python generate_bmhv_separate_words.py 16` reproduces it
+byte for byte) and is released with Gammabench under its MIT licence. It is a
+flat sum of 16 fermion-loop x open-line summands of separate explicit-spinor
+Dirac matrices in the BMHV spaces of `d` and `dh`, written in the driver's own
+namespace `idenso_tensor_reduction::`, which needs no rewrite. Its structure
+follows the separate-matrix words of GammaLoop PR #452's
+`crates/idenso/src/dirac/bmhv/tests/word_memo.rs`
+(`9896075dd506cf5c18564538c6df7126cbf9d0e2`); no code or expression was
+copied from it.

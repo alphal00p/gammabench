@@ -102,6 +102,7 @@ let
     "d11_contracted_temporal_chain.sym"
     "fk0032-projected.expr"
     "massive-fermion-ladder.expr"
+    "bmhv-separate-dirac-words.expr"
   ];
 in
 mkBenchmark {

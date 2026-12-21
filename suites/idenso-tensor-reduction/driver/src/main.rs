@@ -4,24 +4,29 @@
 //!
 //! Every argument, the fixture's SHA-256 and its parse are checked before any
 //! clock starts. One untimed reference reduction supplies the canonical
-//! output. Each of the ITERATIONS timed reductions then admits a fresh copy of
-//! the parsed atom with `SymbolicTensor::infer` and applies the case's Idenso
-//! operation. Outside the clock every timed output must be identical to the
+//! output. Each of the ITERATIONS timed reductions admits a fresh copy of the
+//! parsed atom with `SymbolicTensor::infer` and applies the case's Idenso
+//! operation. The reference reduction runs before the timed reductions, except
+//! for a cold case, whose timed reductions run first so that the first one meets
+//! a process in which no Idenso reduction has run (no process-wide memo is
+//! warm). Outside the clock every timed output must be identical to the
 //! reference output (expression and ordered slots); an output that is not is
-//! canonized and must equal the reference canonical form exactly. `RESULT`
-//! carries the mean clock values and the canonical witness.
+//! canonized (after full expansion for the BMHV cases) and must equal the
+//! reference canonical form exactly. `RESULT` carries the mean clock values
+//! and the canonical witness.
 //!
-//! The driver uses only public Idenso APIs that GammaLoop `main` and PR #457
-//! share, so one driver and one Cargo lock build both revisions.
+//! The driver uses only public Idenso APIs that GammaLoop `main`, PR #457 and
+//! PR #452 share, so one driver and one Cargo lock build every revision.
 
 use std::env;
 use std::fs;
 use std::hint::black_box;
 use std::process::ExitCode;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use idenso::color::ColorSimplifySettings;
-use idenso::dirac::GammaSimplifySettings;
+use idenso::dirac::{BmhvSpaces, GammaScheme, GammaSimplifySettings};
 use idenso::representations;
 use idenso::tensor::{AlgebraSettings, ContractSettings, SymbolicTensor};
 use serde_json::json;
@@ -37,7 +42,7 @@ use symbolica::symbol;
 
 type Tensor = SymbolicTensor<PartialStructure>;
 
-const VERSION: &str = "gammabench-idenso-tensor-reduction driver 1";
+const VERSION: &str = "gammabench-idenso-tensor-reduction driver 2";
 /// Local namespace replacing the workflow namespaces of the saved inputs, as
 /// in Idenso's own `dummy_collection` example and chain precheck tests.
 const NAMESPACE: &str = "idenso_tensor_reduction";
@@ -69,6 +74,18 @@ const LADDER: Fixture = Fixture {
     file: "massive-fermion-ladder.expr",
     sha256: "71b901a8b7a14ab411085c96e1dac850a9033c5d7958594d71fbb466c267ef2f",
 };
+/// Synthetic BMHV numerator of separate explicit-spinor Dirac matrices
+/// (`fixtures/generate_bmhv_separate_words.py`).
+const BMHV_WORDS: Fixture = Fixture {
+    file: "bmhv-separate-dirac-words.expr",
+    sha256: "e1662498c95e7e682d729cd3c1a10fcfdffd512f5756f83a33691f5acac2d4d7",
+};
+
+/// The BMHV dimension symbols `d` and `dh` of the synthetic fixture.
+const BMHV_FULL: &str = "idenso_tensor_reduction::d";
+const BMHV_HAT: &str = "idenso_tensor_reduction::dh";
+/// Built with the symbols, before any clock.
+static BMHV_SPACES: OnceLock<BmhvSpaces> = OnceLock::new();
 
 #[derive(Clone, Copy)]
 enum Operation {
@@ -78,6 +95,9 @@ enum Operation {
     Gamma,
     /// `simplify_algebra` with default colour settings only.
     Color,
+    /// `simplify_algebra` with default Dirac settings in the BMHV scheme
+    /// (`GammaScheme::Bmhv`) only.
+    BmhvGamma,
     /// `canonize()`.
     Canonize,
 }
@@ -88,8 +108,16 @@ impl Operation {
             Self::Contract => "contract",
             Self::Gamma => "simplify-algebra-gamma",
             Self::Color => "simplify-algebra-color",
+            Self::BmhvGamma => "simplify-algebra-gamma-bmhv",
             Self::Canonize => "canonize",
         }
+    }
+
+    /// Whether the witness canonizes the expanded output. The BMHV reduction
+    /// may group equal scalar coefficients differently between revisions
+    /// (`dh*(2*A-2*B)-4*A+4*B` versus `(2*dh-4)*A+(4-2*dh)*B`).
+    fn expanded_witness(self) -> bool {
+        matches!(self, Self::BmhvGamma)
     }
 
     fn apply(self, tensor: &Tensor) -> Result<Tensor, String> {
@@ -110,9 +138,39 @@ impl Operation {
                 color: Some(ColorSimplifySettings::default()),
                 ..Default::default()
             }),
+            Self::BmhvGamma => {
+                let spaces = *BMHV_SPACES
+                    .get()
+                    .ok_or("the BMHV spaces are built with the symbols")?;
+                algebra(AlgebraSettings {
+                    gamma: Some(
+                        GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(spaces)),
+                    ),
+                    ..Default::default()
+                })
+            }
             Self::Canonize => tensor
                 .canonize()
                 .map_err(|error| format!("canonize: {error}")),
+        }
+    }
+}
+
+/// When the untimed reference reduction runs relative to the timed ones.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reference {
+    /// Before the timed reductions (every timed reduction follows it).
+    First,
+    /// After the timed reductions, so the first timed reduction is the first
+    /// Idenso reduction of the process (cold process-wide state).
+    Last,
+}
+
+impl Reference {
+    fn name(self) -> &'static str {
+        match self {
+            Self::First => "before-timed",
+            Self::Last => "after-timed",
         }
     }
 }
@@ -121,6 +179,7 @@ struct Case {
     id: &'static str,
     fixture: Fixture,
     operation: Operation,
+    reference: Reference,
 }
 
 const CASES: &[Case] = &[
@@ -128,46 +187,67 @@ const CASES: &[Case] = &[
         id: "gl16-contract",
         fixture: GL16,
         operation: Operation::Contract,
+        reference: Reference::First,
     },
     Case {
         id: "gl16-gamma",
         fixture: GL16,
         operation: Operation::Gamma,
+        reference: Reference::First,
     },
     Case {
         id: "gl16-canonize",
         fixture: GL16,
         operation: Operation::Canonize,
+        reference: Reference::First,
     },
     Case {
         id: "gl16-odd-trace-gamma",
         fixture: GL16_ODD_TRACE,
         operation: Operation::Gamma,
+        reference: Reference::First,
     },
     Case {
         id: "d11-chain-gamma",
         fixture: D11_CHAIN,
         operation: Operation::Gamma,
+        reference: Reference::First,
     },
     Case {
         id: "fk0032-color",
         fixture: FK0032,
         operation: Operation::Color,
+        reference: Reference::First,
     },
     Case {
         id: "fk0032-contract",
         fixture: FK0032,
         operation: Operation::Contract,
+        reference: Reference::First,
     },
     Case {
         id: "ladder-contract",
         fixture: LADDER,
         operation: Operation::Contract,
+        reference: Reference::First,
     },
     Case {
         id: "ladder-canonize",
         fixture: LADDER,
         operation: Operation::Canonize,
+        reference: Reference::First,
+    },
+    Case {
+        id: "bmhv-words-gamma",
+        fixture: BMHV_WORDS,
+        operation: Operation::BmhvGamma,
+        reference: Reference::Last,
+    },
+    Case {
+        id: "bmhv-words-gamma-warm",
+        fixture: BMHV_WORDS,
+        operation: Operation::BmhvGamma,
+        reference: Reference::First,
     },
 ];
 
@@ -199,6 +279,12 @@ fn arguments() -> Result<Option<Arguments>, String> {
     if iterations == 0 || iterations > MAX_ITERATIONS {
         return Err(format!("ITERATIONS must lie in 1..={MAX_ITERATIONS}"));
     }
+    if case.reference == Reference::Last && iterations != 1 {
+        return Err(format!(
+            "cold case {} requires ITERATIONS=1, not {iterations}",
+            case.id
+        ));
+    }
     let bytes = fs::read(fixture).map_err(|error| format!("reading {fixture}: {error}"))?;
     let digest = hex(&Sha256::digest(&bytes));
     if digest != case.fixture.sha256 {
@@ -219,8 +305,9 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Library representations, rank-one momenta and index labels of the inputs.
-fn register_symbols() {
+/// Library representations, rank-one momenta, index labels and BMHV spaces
+/// of the inputs.
+fn register_symbols() -> Result<(), String> {
     representations::initialize();
     for momentum in ["Q", "K", "P"] {
         SPENSO_TAG.rank_one_tensor_symbol(&format!("{NAMESPACE}::{momentum}"));
@@ -231,6 +318,11 @@ fn register_symbols() {
             tags = [SPENSO_TAG.index.clone()]
         );
     }
+    let spaces = BmhvSpaces::new(symbol!(BMHV_FULL), symbol!(BMHV_HAT))
+        .map_err(|error| format!("BMHV spaces: {error}"))?;
+    BMHV_SPACES
+        .set(spaces)
+        .map_err(|_| "the BMHV spaces are built once".to_string())
 }
 
 fn parse(source: &str) -> Result<Atom, String> {
@@ -276,7 +368,8 @@ fn slot_identities(slots: &[PartialSlot]) -> Vec<String> {
 
 /// The exact canonical output: Idenso's canonical tensor form, printed in
 /// Symbolica's symbol-order-independent canonical string, and its typed
-/// ordered slots.
+/// ordered slots. An expanded witness canonizes the fully expanded output
+/// instead, so it does not depend on how scalar coefficients are grouped.
 struct Canonical {
     expression: Atom,
     text: String,
@@ -284,7 +377,18 @@ struct Canonical {
 }
 
 impl Canonical {
-    fn of(tensor: &Tensor) -> Result<Self, String> {
+    fn of(tensor: &Tensor, expanded: bool) -> Result<Self, String> {
+        let expansion;
+        let tensor = if expanded {
+            expansion = Tensor::infer(tensor.expression().expand())
+                .map_err(|error| format!("infer of the expanded output: {error}"))?;
+            if expansion.structure().logical_slots() != tensor.structure().logical_slots() {
+                return Err("expansion changed the ordered interface".into());
+            }
+            &expansion
+        } else {
+            tensor
+        };
         let canonical = tensor
             .canonize()
             .map_err(|error| format!("canonize: {error}"))?;
@@ -300,32 +404,78 @@ impl Canonical {
     }
 }
 
+/// The untimed reference reduction and the canonical witness of its output.
+struct ReferenceReduction {
+    input_slots: Vec<String>,
+    output: Tensor,
+    slots: Vec<PartialSlot>,
+    output_terms: usize,
+    canonical: Canonical,
+}
+
+impl ReferenceReduction {
+    fn of(case: &Case, input: &Atom) -> Result<Self, String> {
+        let admitted = Tensor::infer(input.clone()).map_err(|error| format!("infer: {error}"))?;
+        let input_slots = slot_identities(&admitted.structure().logical_slots());
+        let output = case.operation.apply(&admitted)?;
+        if output.structure().logical_slots() != admitted.structure().logical_slots() {
+            return Err(format!(
+                "{} changed the ordered interface",
+                case.operation.name()
+            ));
+        }
+        Ok(Self {
+            input_slots,
+            output_terms: terms(output.expression()),
+            canonical: Canonical::of(&output, case.operation.expanded_witness())?,
+            slots: output.structure().logical_slots(),
+            output,
+        })
+    }
+
+    /// Outside every clock. An output identical to the reference output has
+    /// its canonical form; any other output is canonized and compared with the
+    /// reference canonical form.
+    fn check(
+        &self,
+        case: &Case,
+        iteration: usize,
+        output: &Tensor,
+        fallbacks: &mut usize,
+    ) -> Result<(), String> {
+        let identical = output.expression() == self.output.expression()
+            && output.structure().logical_slots() == self.slots;
+        if !identical {
+            *fallbacks += 1;
+            if !Canonical::of(output, case.operation.expanded_witness())?.agrees(&self.canonical) {
+                return Err(format!(
+                    "timed iteration {iteration} differs from the reference canonical output"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 fn run(arguments: Arguments) -> Result<(), String> {
     let Arguments {
         case,
         source,
         iterations,
     } = arguments;
-    register_symbols();
+    register_symbols()?;
     let input = parse(&source)?;
     drop(source);
 
-    // Untimed reference reduction.
-    let admitted = Tensor::infer(input.clone()).map_err(|error| format!("infer: {error}"))?;
-    let input_slots = slot_identities(&admitted.structure().logical_slots());
-    let reference_output = case.operation.apply(&admitted)?;
-    if reference_output.structure().logical_slots() != admitted.structure().logical_slots() {
-        return Err(format!(
-            "{} changed the ordered interface",
-            case.operation.name()
-        ));
-    }
-    let output_terms = terms(reference_output.expression());
-    let reference = Canonical::of(&reference_output)?;
-    let reference_slots = reference_output.structure().logical_slots();
-    drop(admitted);
+    // Untimed reference reduction, before the timed ones unless the case is cold.
+    let early = match case.reference {
+        Reference::First => Some(ReferenceReduction::of(case, &input)?),
+        Reference::Last => None,
+    };
 
     let mut canonical_fallbacks = 0usize;
+    // Timed outputs of a cold case wait, untimed, for the reference output.
+    let mut pending = Vec::new();
 
     let mut admit = Duration::ZERO;
     let mut reduce = Duration::ZERO;
@@ -339,27 +489,40 @@ fn run(arguments: Arguments) -> Result<(), String> {
         let output = black_box(output);
         admit += admitted_at - start;
         reduce += finished - admitted_at;
-        // Validation and destruction stay outside the clock. An output
-        // identical to the reference output has its canonical form; any other
-        // output is canonized and compared with the reference canonical form.
-        let identical = output.expression() == reference_output.expression()
-            && output.structure().logical_slots() == reference_slots;
-        if !identical {
-            canonical_fallbacks += 1;
-            if !Canonical::of(&output)?.agrees(&reference) {
-                return Err(format!(
-                    "timed iteration {iteration} differs from the reference canonical output"
-                ));
+        // Validation and destruction stay outside the clock.
+        match &early {
+            Some(reference) => {
+                reference.check(case, iteration, &output, &mut canonical_fallbacks)?;
+                drop((tensor, output));
+            }
+            None => {
+                drop(tensor);
+                pending.push(output);
             }
         }
-        drop((tensor, output));
     }
+    let reference = match early {
+        Some(reference) => reference,
+        None => ReferenceReduction::of(case, &input)?,
+    };
+    for (iteration, output) in pending.into_iter().enumerate() {
+        reference.check(case, iteration, &output, &mut canonical_fallbacks)?;
+    }
+    let ReferenceReduction {
+        input_slots,
+        output: reference_output,
+        output_terms,
+        canonical: reference,
+        ..
+    } = reference;
     drop(reference_output);
 
     let mean = |total: Duration| (total.as_nanos() / iterations as u128) as u64;
     let result = json!({
         "case": case.id,
         "operation": case.operation.name(),
+        "reference_reduction": case.reference.name(),
+        "witness": if case.operation.expanded_witness() { "canonize-expanded" } else { "canonize" },
         "fixture": case.fixture.file,
         "fixture_sha256": case.fixture.sha256,
         "iterations": iterations,

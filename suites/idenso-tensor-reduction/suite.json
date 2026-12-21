@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "idenso-tensor-reduction",
-  "description": "Idenso tensor contraction, Dirac/colour algebra and canonicalization on frozen GammaLoop workflow numerators (GL16 aa->aa two-loop, its odd-trace term, the D11 temporal chain, the projected FK0032 numerator and the massive fermion ladder). Each case admits the parsed expression as a typed SymbolicTensor and applies one public Idenso operation; the canonical output must match the recorded witness exactly. Built from GammaLoop's crates/idenso at the flake input gammaloop-idenso, so revisions such as PR #457 (hygienic dummy scopes) compare with the same driver.",
+  "description": "Idenso tensor contraction, Dirac/colour algebra and canonicalization on frozen GammaLoop workflow numerators (GL16 aa->aa two-loop, its odd-trace term, the D11 temporal chain, the projected FK0032 numerator and the massive fermion ladder), plus BMHV Dirac simplification of a synthetic fermion-loop x open-line numerator of separate explicit-spinor matrices whose summands repeat two Dirac word templates. Each case admits the parsed expression as a typed SymbolicTensor and applies one public Idenso operation; the canonical output must match the recorded witness exactly. Built from GammaLoop's crates/idenso at the flake input gammaloop-idenso, so revisions such as PR #457 (hygienic dummy scopes) and PR #452 (BMHV Dirac word memoization) compare with the same driver.",
   "contracts": {
     "idenso-canonical-reduction-v1": {
       "description": "Admit a frozen GammaLoop workflow expression with SymbolicTensor<PartialStructure>::infer and apply the case's Idenso operation. The result's Idenso canonical form (canonize), printed as Symbolica's symbol-order-independent canonical string, its SHA-256, its top-level term count and its ordered logical slots (each the namespace-qualified Symbolica canonical string of its slot atom rep(dim, index)) must equal the recorded witness exactly. Every timed output must be identical to the untimed reference output or have its canonical form.",
@@ -21,6 +21,26 @@
         "Dropping the admitted and reduced tensors",
         "Printing RESULT",
         "GammaLoop graph processing, numerator construction, evaluator generation and every other step that produced the frozen inputs"
+      ]
+    },
+    "idenso-bmhv-expanded-canonical-reduction-v1": {
+      "description": "Admit the synthetic BMHV numerator with SymbolicTensor<PartialStructure>::infer and apply simplify_algebra with only default Dirac settings in the BMHV scheme (GammaScheme::Bmhv(BmhvSpaces::new(d, dh)), epsilon disabled). The witness is Idenso's canonical form (canonize) of the fully expanded output, re-admitted with infer, so it is independent of how equal scalar coefficients are grouped: its symbol-order-independent canonical string's SHA-256, top-level term count and ordered logical slots must equal the recorded witness exactly. The untimed reference reduction runs after the timed reductions for a cold task (reference_reduction after-timed: the first timed reduction is the first Idenso reduction of the process, so no process-wide memo is warm) and before them for a warm task (before-timed). Every timed output must be identical to the reference output or have its expanded canonical form.",
+      "included": [
+        "SymbolicTensor<PartialStructure>::infer of a fresh copy of the parsed atom (typed admission, index and dummy-scope inference)",
+        "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(spaces))), ..Default::default() }) on the admitted tensor, including any word evaluation and memo lookups or insertions the measured revision performs",
+        "Allocation and destruction of temporaries inside those calls; the admitted and reduced tensors are retained"
+      ],
+      "excluded": [
+        "Process startup, argument checks, fixture reading and its SHA-256 check",
+        "representations::initialize, registration of the momentum and index symbols and BmhvSpaces::new",
+        "Symbolica parsing of the fixture",
+        "Cloning the parsed atom before each timed iteration",
+        "One untimed reference reduction per process that supplies the witness, after the timed reductions (cold task) or before them (warm task)",
+        "Validation of every timed output: exact comparison of its expression and ordered slots with the reference output, and only on a mismatch its expansion, re-admission, canonize and comparison with the reference expanded canonical form",
+        "Expansion, re-admission and canonize of the reference output, canonical-string printing and hashing",
+        "Dropping the admitted tensors and, for a cold task, retaining each reduced tensor until the reference exists, then dropping it",
+        "Printing RESULT",
+        "Generation of the synthetic fixture"
       ]
     }
   },
@@ -48,7 +68,7 @@
     "driver": {
       "kind": "executable",
       "path": "./idenso-tensor-reduction",
-      "version": "gammabench-idenso-tensor-reduction driver 1",
+      "version": "gammabench-idenso-tensor-reduction driver 2",
       "version_command": [
         "{tool}",
         "--version"
@@ -463,6 +483,98 @@
         "massive-fermion-ladder.expr",
         "20"
       ]
+    },
+    {
+      "id": "bmhv-words-gamma",
+      "case": "bmhv-words-gamma",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma-bmhv",
+      "contract": "idenso-bmhv-expanded-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/bmhv-separate-dirac-words.expr"
+      },
+      "expected": {
+        "case": "bmhv-words-gamma",
+        "operation": "simplify-algebra-gamma-bmhv",
+        "reference_reduction": "after-timed",
+        "witness": "canonize-expanded",
+        "fixture": "bmhv-separate-dirac-words.expr",
+        "fixture_sha256": "e1662498c95e7e682d729cd3c1a10fcfdffd512f5756f83a33691f5acac2d4d7",
+        "iterations": 1,
+        "input_terms": 16,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1))"
+        ],
+        "canonical_terms": 944,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1))"
+        ],
+        "canonical_sha256": "0e88e34be363cd2cd48e6dbbff6b697cadd871bbc8d4ba88346c11c786b28efd",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "bmhv-words-gamma",
+        "bmhv-separate-dirac-words.expr",
+        "1"
+      ]
+    },
+    {
+      "id": "bmhv-words-gamma-warm",
+      "case": "bmhv-words-gamma-warm",
+      "engine": "idenso",
+      "variant": "simplify-algebra-gamma-bmhv",
+      "contract": "idenso-bmhv-expanded-canonical-reduction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/bmhv-separate-dirac-words.expr"
+      },
+      "expected": {
+        "case": "bmhv-words-gamma-warm",
+        "operation": "simplify-algebra-gamma-bmhv",
+        "reference_reduction": "before-timed",
+        "witness": "canonize-expanded",
+        "fixture": "bmhv-separate-dirac-words.expr",
+        "fixture_sha256": "e1662498c95e7e682d729cd3c1a10fcfdffd512f5756f83a33691f5acac2d4d7",
+        "iterations": 3,
+        "input_terms": 16,
+        "input_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1))"
+        ],
+        "canonical_terms": 944,
+        "canonical_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(0))",
+          "spenso::{spenso::representation,spenso::self_dual}::bis(4,idenso_tensor_reduction::{spenso::index}::hedge(1))"
+        ],
+        "canonical_sha256": "0e88e34be363cd2cd48e6dbbff6b697cadd871bbc8d4ba88346c11c786b28efd",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_slots",
+        "canonical_terms",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "bmhv-words-gamma-warm",
+        "bmhv-separate-dirac-words.expr",
+        "3"
+      ]
     }
   ],
   "metadata": {
@@ -503,6 +615,12 @@
         "semantic": true,
         "integer": true,
         "min": 1
+      },
+      "x.idenso.reference_reduction": {
+        "label": "Untimed reference reduction",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
       }
     },
     "values": {
@@ -598,6 +716,26 @@
         "x.idenso.input_terms": 1,
         "x.idenso.canonical_terms": 1,
         "x.idenso.timed_iterations": 20
+      },
+      "bmhv-words-gamma": {
+        "operation": "symbolic-simplification",
+        "problem.id": "synthetic-bmhv-fermion-loop-open-line-separate-dirac-words",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(BmhvSpaces::new(d, dh)))), ..Default::default() })",
+        "x.idenso.fixture": "bmhv-separate-dirac-words.expr",
+        "x.idenso.input_terms": 16,
+        "x.idenso.canonical_terms": 944,
+        "x.idenso.timed_iterations": 1,
+        "x.idenso.reference_reduction": "after-timed"
+      },
+      "bmhv-words-gamma-warm": {
+        "operation": "symbolic-simplification",
+        "problem.id": "synthetic-bmhv-fermion-loop-open-line-separate-dirac-words",
+        "x.idenso.call": "simplify_algebra(AlgebraSettings { gamma: Some(GammaSimplifySettings::default().with_scheme(GammaScheme::Bmhv(BmhvSpaces::new(d, dh)))), ..Default::default() })",
+        "x.idenso.fixture": "bmhv-separate-dirac-words.expr",
+        "x.idenso.input_terms": 16,
+        "x.idenso.canonical_terms": 944,
+        "x.idenso.timed_iterations": 3,
+        "x.idenso.reference_reduction": "before-timed"
       }
     }
   }
