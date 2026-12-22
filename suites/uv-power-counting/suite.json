@@ -1,0 +1,300 @@
+{
+  "schema_version": 1,
+  "id": "uv-power-counting",
+  "description": "GammaLoop UV power counting: UltravioletGraph::compute_dod, the UV degree of divergence of a subgraph from its rescaled numerator and propagators, over every target subgraph of frozen three-loop graph sets (the 78 RQFT ghost self-energy graphs, the 27 ghost-free RQFT photon self-energy graphs and the scalar three-loop corpus GL04/GL16/GL02). Targets are the candidate spinneys (unions of cycles with local_dod >= 0, as classified_spinneys sees them) or every cycle union (as uv::profile power-counts them). The per-subgraph degrees must match the recorded witness exactly. Built from GammaLoop's crates/gammalooprs at the flake input gammaloop-uv, so revisions such as PR #428 (structural UV power counting) compare with the same driver.",
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.uv.fixture": {
+        "label": "Frozen GammaLoop graph file",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.uv.targets": {
+        "label": "Target subgraphs",
+        "type": "enum",
+        "scope": "workload",
+        "semantic": true,
+        "values": [
+          "spinneys",
+          "all-cycle-unions"
+        ]
+      },
+      "x.uv.graphs": {
+        "label": "Graphs",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      }
+    },
+    "values": {
+      "operation": "renormalization",
+      "target": "graph",
+      "purpose": "performance",
+      "topic": [
+        "uv",
+        "renormalization",
+        "graphs"
+      ],
+      "numeric.precision": "exact",
+      "implementation.tool_label": "GammaLoop"
+    },
+    "cases": {
+      "rqft-ghg-3l-cycles": {
+        "problem.id": "gammaloop-rqft-ghost-self-energy-3l",
+        "physics.model": "sm",
+        "physics.kind": "amplitude",
+        "workload.items": 979,
+        "x.uv.fixture": "rqft_ghG_3l.dot",
+        "x.uv.targets": "all-cycle-unions",
+        "x.uv.graphs": 78,
+        "physics.loops.amplitude": 3,
+        "physics.external_legs": 2,
+        "physics.process": "ghG -> ghG",
+        "physics.mass_regime": "mixed"
+      },
+      "rqft-ghg-3l-spinneys": {
+        "problem.id": "gammaloop-rqft-ghost-self-energy-3l",
+        "physics.model": "sm",
+        "physics.kind": "amplitude",
+        "workload.items": 638,
+        "x.uv.fixture": "rqft_ghG_3l.dot",
+        "x.uv.targets": "spinneys",
+        "x.uv.graphs": 78,
+        "physics.loops.amplitude": 3,
+        "physics.external_legs": 2,
+        "physics.process": "ghG -> ghG",
+        "physics.mass_regime": "mixed"
+      },
+      "rqft-a-3l-cycles": {
+        "problem.id": "gammaloop-rqft-photon-self-energy-3l-no-ghost",
+        "physics.model": "sm (MD = 0)",
+        "physics.kind": "amplitude",
+        "workload.items": 342,
+        "x.uv.fixture": "rqft_a_3l_no_ghost.dot",
+        "x.uv.targets": "all-cycle-unions",
+        "x.uv.graphs": 27,
+        "physics.loops.amplitude": 3,
+        "physics.external_legs": 2,
+        "physics.process": "a -> a",
+        "physics.mass_regime": "massless"
+      },
+      "scalar-3l-corpus-cycles": {
+        "problem.id": "gammaloop-scalar-3l-corpus",
+        "physics.model": "scalars",
+        "physics.kind": "cross-section",
+        "workload.items": 117,
+        "x.uv.fixture": "scalar_3l_corpus.dot",
+        "x.uv.targets": "all-cycle-unions",
+        "x.uv.graphs": 3,
+        "physics.loops.forward": 3
+      }
+    }
+  },
+  "contracts": {
+    "uv-compute-dod-v1": {
+      "description": "Parse every graph of a frozen GammaLoop DOT file with the case's built-in model, enumerate the case's target subgraphs on each graph's non-dummy domain (nonempty UltravioletGraph::spinneys or all_cycle_unions), sort them by (graph index, graph name, subgraph string_label) and call UltravioletGraph::compute_dod once per target. The number of graphs and targets, the count with dod >= 0, the sum, minimum and maximum degree and the SHA-256 of the canonical listing of graph_name<TAB>subgraph_label<TAB>dod<LF> lines, in that order, must equal the recorded witness exactly.",
+      "included": [
+        "One UltravioletGraph::compute_dod call per prepared target, in the sorted order: numerator construction for the subgraph (Feynman rules, shorthand materialization, conversion to D dimensions), UV rescaling of the loop momenta and the revision's power-counting route (series expansion of the rescaled integrand, or a structural reading of its leading rescaling power)",
+        "Allocation and destruction of temporaries inside those calls; every degree is retained in a preallocated vector"
+      ],
+      "excluded": [
+        "Process startup, argument checks, fixture reading and its SHA-256 check",
+        "gammalooprs::initialisation::initialise (hooks and Vakint topologies) and loading and simplifying the built-in model",
+        "Parsing the DOT graphs (Graph::from_dot)",
+        "Enumerating the targets (spinneys or all_cycle_unions), their labels and sorting",
+        "Building the canonical listing, its SHA-256 and the other witnesses",
+        "Printing RESULT and dropping the graphs",
+        "Every other GammaLoop step that consumes the degrees (spinney classification, forests, counterterms, UV profiles)"
+      ]
+    }
+  },
+  "metrics": {
+    "compute_dod_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "Total time of one compute_dod call per target subgraph of the case, in sorted order, in one process (one pass, no repetition)",
+      "result_field": "compute_dod_ns"
+    }
+  },
+  "tools": {
+    "driver": {
+      "kind": "executable",
+      "path": "./uv-power-counting",
+      "version": "gammabench-uv-power-counting driver 1",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "rqft-ghg-3l-cycles",
+      "case": "rqft-ghg-3l-cycles",
+      "engine": "gammalooprs",
+      "variant": "compute-dod",
+      "contract": "uv-compute-dod-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/rqft_ghG_3l.dot"
+      },
+      "expected": {
+        "case": "rqft-ghg-3l-cycles",
+        "fixture": "rqft_ghG_3l.dot",
+        "fixture_sha256": "fd3a6ccef3e69562b73c045c42ef3a4b4393c9d19be40edc5793ab3adfef8f53",
+        "model": "sm",
+        "targets": "all-cycle-unions",
+        "graphs": 78,
+        "subgraphs": 979,
+        "divergent_count": 343,
+        "dod_sum": -1162,
+        "dod_min": -5,
+        "dod_max": 4,
+        "dods_sha256": "f92fa99cd0aa4cd720ce1b4e07cf6a2137ad21b5c5c24d1fc824372ec6dec178"
+      },
+      "equivalence_fields": [
+        "dods_sha256",
+        "subgraphs",
+        "graphs",
+        "divergent_count",
+        "dod_sum",
+        "dod_min",
+        "dod_max"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "rqft-ghg-3l-cycles",
+        "rqft_ghG_3l.dot"
+      ]
+    },
+    {
+      "id": "rqft-ghg-3l-spinneys",
+      "case": "rqft-ghg-3l-spinneys",
+      "engine": "gammalooprs",
+      "variant": "compute-dod",
+      "contract": "uv-compute-dod-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/rqft_ghG_3l.dot"
+      },
+      "expected": {
+        "case": "rqft-ghg-3l-spinneys",
+        "fixture": "rqft_ghG_3l.dot",
+        "fixture_sha256": "fd3a6ccef3e69562b73c045c42ef3a4b4393c9d19be40edc5793ab3adfef8f53",
+        "model": "sm",
+        "targets": "spinneys",
+        "graphs": 78,
+        "subgraphs": 638,
+        "divergent_count": 343,
+        "dod_sum": -87,
+        "dod_min": -2,
+        "dod_max": 4,
+        "dods_sha256": "c7655faf377e57b88b589b1e0c809c82837fb4fd6881383d5bad79230096dddc"
+      },
+      "equivalence_fields": [
+        "dods_sha256",
+        "subgraphs",
+        "graphs",
+        "divergent_count",
+        "dod_sum",
+        "dod_min",
+        "dod_max"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "rqft-ghg-3l-spinneys",
+        "rqft_ghG_3l.dot"
+      ]
+    },
+    {
+      "id": "rqft-a-3l-cycles",
+      "case": "rqft-a-3l-cycles",
+      "engine": "gammalooprs",
+      "variant": "compute-dod",
+      "contract": "uv-compute-dod-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/rqft_a_3l_no_ghost.dot"
+      },
+      "expected": {
+        "case": "rqft-a-3l-cycles",
+        "fixture": "rqft_a_3l_no_ghost.dot",
+        "fixture_sha256": "34095b814b5b56dbf85ad3e4f1f3754211a671b95032ed6bd57c8c3f4658c6ae",
+        "model": "sm (MD = 0)",
+        "targets": "all-cycle-unions",
+        "graphs": 27,
+        "subgraphs": 342,
+        "divergent_count": 173,
+        "dod_sum": -212,
+        "dod_min": -4,
+        "dod_max": 2,
+        "dods_sha256": "14093f7eb070691f11cec5964b8d1018216536d77f8459e2e1842f6e27dbfc76"
+      },
+      "equivalence_fields": [
+        "dods_sha256",
+        "subgraphs",
+        "graphs",
+        "divergent_count",
+        "dod_sum",
+        "dod_min",
+        "dod_max"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "rqft-a-3l-cycles",
+        "rqft_a_3l_no_ghost.dot"
+      ]
+    },
+    {
+      "id": "scalar-3l-corpus-cycles",
+      "case": "scalar-3l-corpus-cycles",
+      "engine": "gammalooprs",
+      "variant": "compute-dod",
+      "contract": "uv-compute-dod-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {
+        "fixture": "fixtures/scalar_3l_corpus.dot"
+      },
+      "expected": {
+        "case": "scalar-3l-corpus-cycles",
+        "fixture": "scalar_3l_corpus.dot",
+        "fixture_sha256": "1f1167a3fe87fe26db9284692a7f198ca185a6434f7690145e6d08cb1ea43383",
+        "model": "scalars",
+        "targets": "all-cycle-unions",
+        "graphs": 3,
+        "subgraphs": 117,
+        "divergent_count": 27,
+        "dod_sum": -354,
+        "dod_min": -8,
+        "dod_max": 4,
+        "dods_sha256": "d64444ef2fe98efeed59fa80c06f6491171dc9402036879fd156bb9bfd0ff44b"
+      },
+      "equivalence_fields": [
+        "dods_sha256",
+        "subgraphs",
+        "graphs",
+        "divergent_count",
+        "dod_sum",
+        "dod_min",
+        "dod_max"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "scalar-3l-corpus-cycles",
+        "scalar_3l_corpus.dot"
+      ]
+    }
+  ]
+}
