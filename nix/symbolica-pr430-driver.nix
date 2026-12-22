@@ -25,7 +25,8 @@ let
   cargoVendorDir = craneLib.vendorCargoDeps { inherit src; };
   # Effective settings of GammaLoop's profiles for the driver crate (it plays
   # the role of GammaLoop's own workspace crates). Cargo strips debug info by
-  # default from profiles without it; crane disables incremental compilation.
+  # default from profiles without it; crane disables incremental compilation, so
+  # profiles without `codegen-units` get the non-incremental default of 16.
   profiles = {
     ci-optim = {
       name = "ci-optim";
@@ -33,7 +34,7 @@ let
       opt_level = 2;
       dependency_opt_level = 3;
       lto = false;
-      codegen_units = 256;
+      codegen_units = 16;
       debug = false;
       strip = "debuginfo";
       debug_assertions = true;

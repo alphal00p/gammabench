@@ -12,7 +12,8 @@
 mod common;
 
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, BufWriter, ErrorKind, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
@@ -53,15 +54,20 @@ impl Variant {
     }
 }
 
-/// Write-/read-syscall counters of this process (`/proc/self/io`), if available.
-fn io_syscalls() -> (i64, i64) {
+/// Read- and write-syscall counters of this process (`/proc/self/io`), each
+/// `None` where the kernel does not provide it.
+fn io_syscalls() -> (Option<u64>, Option<u64>) {
     let text = std::fs::read_to_string("/proc/self/io").unwrap_or_default();
-    let field = |name: &str| {
-        text.lines()
-            .find_map(|line| line.strip_prefix(name)?.trim().parse().ok())
-            .unwrap_or(-1)
-    };
+    let field = |name: &str| text.lines().find_map(|line| line.strip_prefix(name)?.trim().parse().ok());
     (field("syscr:"), field("syscw:"))
+}
+
+/// The `CHILD` value of a counter's increase: a count, or `none` if unavailable.
+fn syscall_delta(before: Option<u64>, after: Option<u64>) -> String {
+    after
+        .zip(before)
+        .and_then(|(after, before)| after.checked_sub(before))
+        .map_or_else(|| "none".to_owned(), |count| count.to_string())
 }
 
 /// Child: register the table, then time creating and writing the state file.
@@ -86,7 +92,10 @@ fn export(variant: Variant, count: usize, path: &str) -> Result<(), String> {
     }
     let export_ns = start.elapsed().as_nanos();
     let (_, writes_after) = io_syscalls();
-    println!("CHILD ns={export_ns} registered={registered} digest={digest} syscalls={}", writes_after - writes_before);
+    println!(
+        "CHILD ns={export_ns} registered={registered} digest={digest} syscalls={}",
+        syscall_delta(writes_before, writes_after)
+    );
     Ok(())
 }
 
@@ -113,7 +122,7 @@ fn import(variant: Variant, count: usize, path: &str) -> Result<(), String> {
     let (registered, digest) = common::registry_digest();
     println!(
         "CHILD ns={import_ns} registered={registered} digest={digest} syscalls={} verified={verified} builtin={builtin}",
-        reads_after - reads_before
+        syscall_delta(reads_before, reads_after)
     );
     Ok(())
 }
@@ -148,19 +157,64 @@ fn number(values: &[(String, String)], key: &str) -> Result<i128, String> {
     field(values, key)?.parse().map_err(|_| format!("child {key} is not a number"))
 }
 
+/// A child's syscall count as JSON: an integer, or `null` if unavailable.
+fn syscalls_json(values: &[(String, String)]) -> Result<String, String> {
+    match field(values, "syscalls")? {
+        "none" => Ok("null".to_owned()),
+        _ => number(values, "syscalls").map(|count| count.to_string()),
+    }
+}
+
+/// `WORKDIR/state`, created exclusively by this invocation. Cleanup, on success
+/// or on any error, removes only the state file and the then empty directory.
+struct StateDirectory {
+    directory: PathBuf,
+    file: PathBuf,
+    present: bool,
+}
+
+impl StateDirectory {
+    /// Fails, touching nothing, if `WORKDIR/state` already exists.
+    fn create(workdir: &str) -> Result<StateDirectory, String> {
+        let directory = Path::new(workdir).join("state");
+        std::fs::create_dir(&directory).map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+        Ok(StateDirectory { file: directory.join(STATE_FILE), directory, present: true })
+    }
+
+    fn remove(&mut self) -> Result<(), String> {
+        self.present = false;
+        match std::fs::remove_file(&self.file) {
+            // The export child may have failed before creating the file.
+            Err(e) if e.kind() != ErrorKind::NotFound => {
+                return Err(format!("cannot remove {}: {e}", self.file.display()));
+            }
+            _ => {}
+        }
+        std::fs::remove_dir(&self.directory).map_err(|e| format!("cannot remove {}: {e}", self.directory.display()))
+    }
+}
+
+impl Drop for StateDirectory {
+    fn drop(&mut self) {
+        if self.present {
+            if let Err(message) = self.remove() {
+                eprintln!("symbolica-state-io: {message}");
+            }
+        }
+    }
+}
+
 fn run(variant: Variant, case: &str, workdir: &str) -> Result<(), String> {
     let [count] = common::read_case(case, &["symbols"])?[..] else { unreachable!() };
-    let directory = std::path::Path::new(workdir).join("state");
-    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    let path = directory.join(STATE_FILE);
-    let path_text = path.to_str().ok_or("non-UTF-8 work directory")?;
+    let mut state = StateDirectory::create(workdir)?;
+    let path = state.file.to_str().ok_or("non-UTF-8 work directory")?;
 
-    let exported = child("export", variant, count, path_text)?;
-    let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {STATE_FILE}: {e}"))?;
+    let exported = child("export", variant, count, path)?;
+    let bytes = std::fs::read(path).map_err(|e| format!("cannot read {STATE_FILE}: {e}"))?;
     let state_sha256 = common::sha256(&bytes);
-    let imported = child("import", variant, count, path_text)?;
+    let imported = child("import", variant, count, path)?;
     // The file is reproducible from its recorded SHA-256; do not retain it.
-    std::fs::remove_dir_all(&directory).map_err(|e| e.to_string())?;
+    state.remove()?;
 
     let export_digest = field(&exported, "digest")?;
     if field(&imported, "digest")? != export_digest {
@@ -182,8 +236,8 @@ fn run(variant: Variant, case: &str, workdir: &str) -> Result<(), String> {
         number(&imported, "builtin")?,
         number(&imported, "verified")?,
         bytes.len(),
-        number(&exported, "syscalls")?,
-        number(&imported, "syscalls")?,
+        syscalls_json(&exported)?,
+        syscalls_json(&imported)?,
         export_ns + import_ns,
     );
     Ok(())

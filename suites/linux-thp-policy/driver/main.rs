@@ -268,8 +268,14 @@ mod linux {
 
     /// One allocator-like round: map arenas, fault and fill them, release a
     /// fragmented subrange of every stride (as a malloc trim does), refault and
-    /// rewrite those pages, fold the contents and unmap. Returns the fold.
-    fn round(w: &Workload, index: usize, madvise_errors: &mut u64, probe: Option<&mut u64>) -> u64 {
+    /// rewrite those pages, fold the contents and unmap. Returns the fold; only
+    /// reading `AnonHugePages` for a `probe` can fail.
+    fn round(
+        w: &Workload,
+        index: usize,
+        madvise_errors: &mut u64,
+        probe: Option<&mut u64>,
+    ) -> Result<u64, String> {
         let mut arenas: Vec<Arena> = (0..w.arenas).map(|_| Arena::map(w.arena_bytes, true, madvise_errors)).collect();
         for (a, arena) in arenas.iter_mut().enumerate() {
             let seed = ((index as u64) << 40) ^ ((a as u64) << 32);
@@ -278,7 +284,7 @@ mod linux {
             }
         }
         if let Some(probe) = probe {
-            *probe = (*probe).max(anon_huge_bytes());
+            *probe = (*probe).max(anon_huge_bytes()?);
         }
         let release_words = w.release_bytes / 8;
         for (a, arena) in arenas.iter_mut().enumerate() {
@@ -308,15 +314,19 @@ mod linux {
             }
         }
         drop(arenas);
-        fold
+        Ok(fold)
     }
 
-    fn anon_huge_bytes() -> u64 {
-        let text = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap_or_default();
+    /// An unobservable value is an error, never zero: zero is what the
+    /// `thp-disabled` variant is gated on.
+    fn anon_huge_bytes() -> Result<u64, String> {
+        const PATH: &str = "/proc/self/smaps_rollup";
+        let text = std::fs::read_to_string(PATH).map_err(|e| format!("cannot read {PATH}: {e}"))?;
         text.lines()
             .find_map(|line| line.strip_prefix("AnonHugePages:"))
-            .and_then(|rest| rest.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
-            .map_or(0, |kib| kib * 1024)
+            .and_then(|rest| rest.trim().strip_suffix("kB")?.trim().parse::<u64>().ok())
+            .map(|kib| kib * 1024)
+            .ok_or(format!("no valid AnonHugePages in {PATH}"))
     }
 
     fn status_field(name: &str) -> Option<String> {
@@ -371,14 +381,14 @@ mod linux {
         // Untimed probe round: the same work, sampling AnonHugePages while
         // the arenas are faulted. Its fold must match the first timed round.
         let mut probe_anon_huge = 0u64;
-        let probe_fold = round(&workload, 0, &mut madvise_errors, Some(&mut probe_anon_huge));
+        let probe_fold = round(&workload, 0, &mut madvise_errors, Some(&mut probe_anon_huge))?;
 
         let before = rusage();
         let start = Instant::now();
         let mut checksum = 0xCBF2_9CE4_8422_2325u64;
         let mut folds = Vec::with_capacity(workload.rounds);
         for index in 0..workload.rounds {
-            let fold = round(&workload, index, &mut madvise_errors, None);
+            let fold = round(&workload, index, &mut madvise_errors, None)?;
             folds.push(fold);
             checksum = (checksum ^ fold).wrapping_mul(0x100_0000_01B3);
         }

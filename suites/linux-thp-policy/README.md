@@ -39,8 +39,9 @@ contents into a checksum and unmaps the arenas.
 
 Before the clock, the driver reads `THP_enabled` from `/proc/self/status` and
 runs one untimed probe round of the same work, sampling `AnonHugePages` from
-`/proc/self/smaps_rollup` while its arenas are faulted. The first timed round
-must reproduce the probe round's fold.
+`/proc/self/smaps_rollup` while its arenas are faulted. If either value cannot be
+read, the run fails instead of reporting zero. The first timed round must
+reproduce the probe round's fold.
 
 ## Workload
 

@@ -19,15 +19,15 @@ The driver crate is shared with [`symbolica-state-io`](../symbolica-state-io/REA
 
 | Variant | Cargo profile | Effective settings for the driver crate |
 | --- | --- | --- |
-| `ci-optim` | `ci-optim` (inherits `dev-optim`, `dev`) | opt-level 2, dependencies 3, no LTO, 256 codegen units, debug assertions and overflow checks on |
+| `ci-optim` | `ci-optim` (inherits `dev-optim`, `dev`) | opt-level 2, dependencies 3, no LTO, 16 codegen units, debug assertions and overflow checks on |
 | `perf-thin-lto` | `perf` (PR #430, inherits `release`) | opt-level 3, thin LTO, 16 codegen units, `strip = "symbols"`, no debug assertions or overflow checks |
 | `release-fat-lto` | `release` | opt-level 3, fat LTO, 16 codegen units, no debug assertions or overflow checks |
 
 None of them carries debug info, so Cargo strips debug info by default where
-`strip` is unset; crane disables incremental compilation, and Nix's own
-stripping is disabled. The receipt records these settings under
-`comparisonContext.profiles` and each executable's size under
-`comparisonContext.binary_bytes`.
+`strip` is unset. Crane disables incremental compilation, so `codegen-units`
+defaults to 16 where it is unset, and Nix's own stripping is disabled. The receipt records these settings under
+`comparison_context.profiles` and each executable's size under
+`comparison_context.binary_bytes`.
 
 One iteration expands `(1 + x1 + 2 x2 + ... + n xn)^power`, puts a sum of
 rational terms `(x_k - x_{k+1} + k) / (x_k + 2 x_{k+1} + k)^2` over a common

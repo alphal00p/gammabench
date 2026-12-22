@@ -35,7 +35,9 @@ in another:
 
 The file is written under the sample's work directory, so it lives on the file
 system of the snapshot destination, and the import usually reads it from the
-page cache. The driver removes it after hashing; its SHA-256 identifies it.
+page cache. The driver creates `WORKDIR/state` itself and refuses to run if it
+already exists. After hashing and importing, or on an error, it removes only the
+state file it wrote and that directory; the SHA-256 identifies the file.
 Both child processes inherit the runtime environment, including Symbolica
 licensing.
 
@@ -63,15 +65,16 @@ symbol must be found by name with its attributes, tags and aliases (aliases must
 resolve to their symbol).
 
 The RESULT line also reports the write and read system calls counted from
-`/proc/self/io` around each clock. They are evidence only: a background licence
-check may add network I/O.
+`/proc/self/io` around each clock, or `null` where those counters are unavailable
+(for example on Darwin). They are evidence only: a background licence check may
+add network I/O.
 
 ## Fidelity and limits
 
 - This is a harness around Symbolica, not a build of GammaLoop. The Nix receipt
-  maps no GammaLoop source to the engine. `comparisonContext.ported_from`
+  maps no GammaLoop source to the engine. `comparison_context.ported_from`
   records the PR and commit whose I/O code the variants reproduce, and
-  `dependencies.symbolica` the fixed Symbolica pin.
+  `comparison_context.dependencies.symbolica` the fixed Symbolica pin.
 - GammaLoop's state folder also contains model, process and manifest files; only
   `symbolica_state.bin` is measured. A real GammaLoop registry also contains
   polynomial variable lists, which this table leaves empty.
