@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "id": "cargo-perf-profile",
+  "description": "One Symbolica workload (multinomial expansion, rational combination over a common denominator, differentiation, full state export) compiled under GammaLoop's ci-optim, perf (thin LTO, added by PR #430) and release (fat LTO) Cargo profiles from the same source and lock. Every profile must produce the identical canonical output.",
+  "contracts": {
+    "symbolica-expand-together-export-v1": {
+      "description": "Expand (1 + x1 + 2 x2 + ... + n xn)^power, put a sum of rational terms over a common denominator, differentiate the expansion by x1 and export the full Symbolica state to memory; the SHA-256 of the canonical (PrintOptions::file) output strings and the state bytes is identical for every profile.",
+      "included": [
+        "Building and expanding the multinomial power",
+        "Combining the rational terms with together() (multivariate polynomial GCDs)",
+        "Differentiating the expansion",
+        "State::export of the full registry into an in-memory buffer",
+        "Canonical printing of the three results and SHA-256 over them and the state bytes",
+        "compute_ns is the mean over the case's consecutive iterations in one process"
+      ],
+      "excluded": [
+        "Process startup, workload parsing and registering the 2000-symbol table",
+        "Comparing every iteration's output with the first iteration",
+        "Reading the executable size and printing RESULT",
+        "Compiling the binaries: build time is not measured; binary_bytes is the built executable's size"
+      ]
+    }
+  },
+  "metrics": {
+    "compute_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "Mean time of one workload iteration (expand, together, derivative, state export, canonical hash)",
+      "result_field": "compute_ns"
+    },
+    "binary_bytes": {
+      "unit": "bytes",
+      "direction": "lower",
+      "scope": "Size of the executable as built by the profile (Cargo's own strip setting; Nix stripping disabled)",
+      "result_field": "binary_bytes"
+    }
+  },
+  "tools": {
+    "driver-ci-optim": {
+      "kind": "executable",
+      "path": "./driver-ci-optim",
+      "version": "gammabench-symbolica-profile-workload driver 1 (symbolica community ea07d9ab); profile ci-optim",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    },
+    "driver-perf": {
+      "kind": "executable",
+      "path": "./driver-perf",
+      "version": "gammabench-symbolica-profile-workload driver 1 (symbolica community ea07d9ab); profile perf",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    },
+    "driver-release": {
+      "kind": "executable",
+      "path": "./driver-release",
+      "version": "gammabench-symbolica-profile-workload driver 1 (symbolica community ea07d9ab); profile release",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "expand-heavy-ci-optim",
+      "case": "expand-heavy",
+      "engine": "symbolica-workload",
+      "variant": "ci-optim",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "ci-optim",
+        "implementation.way_label": "ci-optim (dev-optim, no LTO, debug assertions)"
+      },
+      "tool_ids": [
+        "driver-ci-optim"
+      ],
+      "inputs": {
+        "case.txt": "cases/expand-heavy.txt"
+      },
+      "expected": {
+        "profile": "ci-optim",
+        "debug_assertions": true,
+        "overflow_checks": true,
+        "symbols": 2000,
+        "variables": 7,
+        "power": 11,
+        "fractions": 4,
+        "iterations": 2,
+        "expanded_terms": 31824,
+        "together_terms": 1,
+        "derivative_terms": 19448,
+        "state_bytes": 106450,
+        "output_sha256": "b96c1942a4b1eff51ae6bdebcef4f637d34abb814a52c02a312e56bd8be41e4f"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-ci-optim}",
+        "expand-heavy.txt"
+      ]
+    },
+    {
+      "id": "expand-heavy-perf-thin-lto",
+      "case": "expand-heavy",
+      "engine": "symbolica-workload",
+      "variant": "perf-thin-lto",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "perf-thin-lto",
+        "implementation.way_label": "perf (O3, thin LTO, PR #430)"
+      },
+      "tool_ids": [
+        "driver-perf"
+      ],
+      "inputs": {
+        "case.txt": "cases/expand-heavy.txt"
+      },
+      "expected": {
+        "profile": "perf",
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "symbols": 2000,
+        "variables": 7,
+        "power": 11,
+        "fractions": 4,
+        "iterations": 2,
+        "expanded_terms": 31824,
+        "together_terms": 1,
+        "derivative_terms": 19448,
+        "state_bytes": 106450,
+        "output_sha256": "b96c1942a4b1eff51ae6bdebcef4f637d34abb814a52c02a312e56bd8be41e4f"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-perf}",
+        "expand-heavy.txt"
+      ]
+    },
+    {
+      "id": "expand-heavy-release-fat-lto",
+      "case": "expand-heavy",
+      "engine": "symbolica-workload",
+      "variant": "release-fat-lto",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "release-fat-lto",
+        "implementation.way_label": "release (O3, fat LTO)"
+      },
+      "tool_ids": [
+        "driver-release"
+      ],
+      "inputs": {
+        "case.txt": "cases/expand-heavy.txt"
+      },
+      "expected": {
+        "profile": "release",
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "symbols": 2000,
+        "variables": 7,
+        "power": 11,
+        "fractions": 4,
+        "iterations": 2,
+        "expanded_terms": 31824,
+        "together_terms": 1,
+        "derivative_terms": 19448,
+        "state_bytes": 106450,
+        "output_sha256": "b96c1942a4b1eff51ae6bdebcef4f637d34abb814a52c02a312e56bd8be41e4f"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-release}",
+        "expand-heavy.txt"
+      ]
+    },
+    {
+      "id": "rational-heavy-ci-optim",
+      "case": "rational-heavy",
+      "engine": "symbolica-workload",
+      "variant": "ci-optim",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "ci-optim",
+        "implementation.way_label": "ci-optim (dev-optim, no LTO, debug assertions)"
+      },
+      "tool_ids": [
+        "driver-ci-optim"
+      ],
+      "inputs": {
+        "case.txt": "cases/rational-heavy.txt"
+      },
+      "expected": {
+        "profile": "ci-optim",
+        "debug_assertions": true,
+        "overflow_checks": true,
+        "symbols": 2000,
+        "variables": 6,
+        "power": 9,
+        "fractions": 10,
+        "iterations": 2,
+        "expanded_terms": 5005,
+        "together_terms": 1,
+        "derivative_terms": 3003,
+        "state_bytes": 106450,
+        "output_sha256": "a2b33b2f8b5bf5ff1b689bc83f5763b6ab7465136be269dd8d9470bcce640ed8"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-ci-optim}",
+        "rational-heavy.txt"
+      ]
+    },
+    {
+      "id": "rational-heavy-perf-thin-lto",
+      "case": "rational-heavy",
+      "engine": "symbolica-workload",
+      "variant": "perf-thin-lto",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "perf-thin-lto",
+        "implementation.way_label": "perf (O3, thin LTO, PR #430)"
+      },
+      "tool_ids": [
+        "driver-perf"
+      ],
+      "inputs": {
+        "case.txt": "cases/rational-heavy.txt"
+      },
+      "expected": {
+        "profile": "perf",
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "symbols": 2000,
+        "variables": 6,
+        "power": 9,
+        "fractions": 10,
+        "iterations": 2,
+        "expanded_terms": 5005,
+        "together_terms": 1,
+        "derivative_terms": 3003,
+        "state_bytes": 106450,
+        "output_sha256": "a2b33b2f8b5bf5ff1b689bc83f5763b6ab7465136be269dd8d9470bcce640ed8"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-perf}",
+        "rational-heavy.txt"
+      ]
+    },
+    {
+      "id": "rational-heavy-release-fat-lto",
+      "case": "rational-heavy",
+      "engine": "symbolica-workload",
+      "variant": "release-fat-lto",
+      "contract": "symbolica-expand-together-export-v1",
+      "metadata": {
+        "implementation.way": "release-fat-lto",
+        "implementation.way_label": "release (O3, fat LTO)"
+      },
+      "tool_ids": [
+        "driver-release"
+      ],
+      "inputs": {
+        "case.txt": "cases/rational-heavy.txt"
+      },
+      "expected": {
+        "profile": "release",
+        "debug_assertions": false,
+        "overflow_checks": false,
+        "symbols": 2000,
+        "variables": 6,
+        "power": 9,
+        "fractions": 10,
+        "iterations": 2,
+        "expanded_terms": 5005,
+        "together_terms": 1,
+        "derivative_terms": 3003,
+        "state_bytes": 106450,
+        "output_sha256": "a2b33b2f8b5bf5ff1b689bc83f5763b6ab7465136be269dd8d9470bcce640ed8"
+      },
+      "equivalence_fields": [
+        "symbols",
+        "variables",
+        "power",
+        "fractions",
+        "expanded_terms",
+        "together_terms",
+        "derivative_terms",
+        "state_bytes",
+        "output_sha256"
+      ],
+      "argv": [
+        "{tool:driver-release}",
+        "rational-heavy.txt"
+      ]
+    }
+  ],
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.algebra.variables": {
+        "label": "Variables",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      },
+      "x.algebra.power": {
+        "label": "Multinomial power",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      },
+      "x.algebra.fractions": {
+        "label": "Rational terms combined",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      }
+    },
+    "values": {
+      "operation": "symbolic-simplification",
+      "target": "expression",
+      "purpose": "performance",
+      "topic": [
+        "builds",
+        "algebra",
+        "serialization"
+      ],
+      "numeric.precision": "exact",
+      "physics.kind": {
+        "state": "not-applicable"
+      },
+      "physics.model": {
+        "state": "not-applicable"
+      },
+      "physics.loops.amplitude": {
+        "state": "not-applicable"
+      },
+      "physics.loops.forward": {
+        "state": "not-applicable"
+      },
+      "physics.loops.fermion": {
+        "state": "not-applicable"
+      },
+      "implementation.tool_label": "Symbolica workload (GammaLoop Cargo profiles, #430)",
+      "capture.threads": 1
+    },
+    "cases": {
+      "expand-heavy": {
+        "problem.id": "symbolica-expand-heavy",
+        "x.algebra.variables": 7,
+        "x.algebra.power": 11,
+        "x.algebra.fractions": 4
+      },
+      "rational-heavy": {
+        "problem.id": "symbolica-rational-heavy",
+        "x.algebra.variables": 6,
+        "x.algebra.power": 9,
+        "x.algebra.fractions": 10
+      }
+    }
+  }
+}

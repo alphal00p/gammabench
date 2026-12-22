@@ -1,0 +1,61 @@
+# Shared by the symbolica-state-io and cargo-perf-profile benchmarks
+# (nix/symbolica-pr430-driver.nix). Crates come only from the committed
+# Cargo.lock, a subset of GammaLoop's lock at PR #430 head 73fb474eea
+# (Symbolica `community` at ea07d9ab); builds run --locked --offline.
+[package]
+name = "gammabench-symbolica-pr430"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Gammabench drivers: Symbolica state I/O and a symbolic workload under GammaLoop's Cargo profiles"
+
+[[bin]]
+name = "symbolica-state-io"
+path = "src/state_io.rs"
+
+[[bin]]
+name = "symbolica-profile-workload"
+path = "src/profile_workload.rs"
+
+[dependencies]
+# GammaLoop's workspace dependency (default features off) with the native
+# integer/float backends that its symbolica-utils `native` feature enables.
+symbolica = { version = "3.0.2", default-features = false, features = ["integer-gmp", "float-mpfr"] }
+sha2 = "0.10"
+
+# GammaLoop's workspace patches; the lock keeps GammaLoop's resolved commit.
+[patch.crates-io]
+symbolica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+numerica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+graphica = { git = "https://github.com/symbolica-dev/symbolica", branch = "community" }
+
+# GammaLoop's profiles (Cargo.toml at PR #430 head), copied verbatim. The
+# driver plays the role of GammaLoop's own workspace crates (opt-level 2 under
+# dev-optim/ci-optim); every dependency gets dev-optim's `package."*"` level 3.
+[profile.release]
+lto = "fat"
+
+[profile.dev-optim]
+inherits = "dev"
+opt-level = 2
+
+[profile.dev-optim.package."*"]
+opt-level = 3
+
+[profile.dev-optim.package.symbolica]
+opt-level = 3
+
+[profile.ci-optim]
+inherits = "dev-optim"
+debug = false
+
+[profile.perf]
+inherits = "release"
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = false
+strip = "symbols"
+debug-assertions = false
+overflow-checks = false
