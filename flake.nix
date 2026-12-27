@@ -22,6 +22,11 @@
       url = "github:alphal00p/gammaloop/8cbb1f275d1ed9011bd37790292e0671e9b6c332";
       flake = false;
     };
+    # Spenso contraction benchmark only; generation keeps `gammaloop`.
+    gammaloop-spenso = {
+      url = "github:alphal00p/gammaloop/276994d84fde9815f3aeb2f2535da9e16674c0ca";
+      flake = false;
+    };
     # Numerator-family evaluator benchmark only: the measured GammaLoop CLI.
     gammaloop-evaluators = {
       url = "github:alphal00p/gammaloop/8cbb1f275d1ed9011bd37790292e0671e9b6c332";

@@ -1,0 +1,512 @@
+{
+  "schema_version": 1,
+  "id": "spenso-contraction",
+  "description": "Spenso ParamTensor contraction (Contract::contract) of large deterministic composite symbolic tensors whose components are factorised products (x + tag(seed, flat)) * (y + flat): a single-axis contraction [6, 2048] x [2048, 7] with concatenated free slots, a single-axis contraction [4, 4, 1024] x [4, 1024] with interleaved free slots, and a dense [32, 32] signed permutation (image (5c + 3) mod 32, negative when c mod 3 = 0) contracted with [32, 8, 8]; each with a dense right operand or a sparse one keeping only the components with flat % 4 == 0. The workloads transcribe the footprint measurements of GammaLoop's crates/spenso grouped_contract.rs and selector_contract.rs. Every timed output must equal the untimed reference output, whose exact witness (storage kind, ordered slots, component and nonzero counts, and the SHA-256 of the canonical strings of every fully expanded component) must match the recorded one. Built from GammaLoop's crates/spenso at the flake input gammaloop-spenso, so revisions such as the perf/spenso-contraction-improvements grouped single-axis, interleaved and signed-permutation selector kernels (PR #463) compare with the same driver.",
+  "contracts": {
+    "spenso-paramtensor-contraction-v1": {
+      "description": "Contract two deterministic composite ParamTensor<OrderedStructure> operands with the public Contract::contract (left.contract(&right)), which dispatches to whatever specialised Atom contraction kernel the measured revision has, with Spenso's symbolic parallelism set to SymbolicParallelism::Serial. Every timed output must be identical to the untimed reference output (storage kind, structure and every component); an output that is not must have the same witness. The witness of the reference output is its storage kind, its ordered slots (each the namespace-qualified Symbolica canonical string of its slot atom), its component and nonzero counts, the total number of terms of its fully expanded components and the SHA-256 of 'flat<TAB>canonical<LF>' over all components in flat-index order, where canonical is Symbolica's symbol-order-independent canonical string of the fully expanded component, so the witness does not depend on how a revision groups or factorises equal sums. The SHA-256 of the operands' storage kinds, slots and component canonical strings pins the workload.",
+      "included": [
+        "Contract::contract of the left composite ParamTensor with the right one: structure merge, kernel selection (signed-permutation selector, grouped single-axis or interleaved kernels, or the generic DataTensor contraction) and the computation of every output component",
+        "Allocation of the output tensor and of temporaries inside that call, and destruction of those temporaries"
+      ],
+      "excluded": [
+        "Process startup and argument checks",
+        "representation::initialize and set_symbolica_rayon_enabled(SymbolicParallelism::Serial)",
+        "Construction of both operands (component atoms, canonical structures, sparse conversion), done once per process; the timed iterations reuse them",
+        "Canonical strings and SHA-256 of the operands",
+        "One untimed reference contraction per process, before the timed ones, and its witness: expansion, canonical strings and hashing of every component",
+        "Validation of every timed output: exact comparison with the reference output, and only on a mismatch its expansion, canonical strings, hashing and comparison with the reference witness",
+        "Dropping each timed output",
+        "Printing RESULT"
+      ]
+    }
+  },
+  "metrics": {
+    "compute_ns": {
+      "unit": "ns",
+      "direction": "lower",
+      "scope": "Contract::contract of the prepared composite operands, from the call through the returned output tensor; mean over the case's consecutive timed iterations in one process, all after the untimed reference contraction",
+      "result_field": "compute_ns"
+    }
+  },
+  "tools": {
+    "driver": {
+      "kind": "executable",
+      "path": "./spenso-contraction",
+      "version": "gammabench-spenso-contraction driver 1",
+      "version_command": [
+        "{tool}",
+        "--version"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "grouped-single-dense",
+      "case": "grouped-single-dense",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "grouped-single-dense",
+        "workload": "grouped-single",
+        "right_storage_pattern": "dense",
+        "iterations": 1,
+        "parallelism": "serial",
+        "input_sha256": "200352d06672b2e190aca993d7fddd27e71d17a386cea7a235e405d94d3a6551",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(6,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(2048,5)"
+        ],
+        "left_nonzero": 12288,
+        "right_storage": "dense",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(7,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(2048,5)"
+        ],
+        "right_nonzero": 14336,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(6,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(7,9)"
+        ],
+        "output_components": 42,
+        "output_nonzero": 42,
+        "canonical_terms": 774231,
+        "canonical_sha256": "eee9caa54f0c423cf2cc0795d2b7d15e6aa8096110014b03ea81725f00503da5",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "grouped-single-dense",
+        "1"
+      ]
+    },
+    {
+      "id": "grouped-single-sparse",
+      "case": "grouped-single-sparse",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "grouped-single-sparse",
+        "workload": "grouped-single",
+        "right_storage_pattern": "sparse-flat-mod-4",
+        "iterations": 5,
+        "parallelism": "serial",
+        "input_sha256": "163506e7e6cfb56631b9fde2aa44e5f29a4e5ae3c61e6d7cb53d1d88f1363b46",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(6,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(2048,5)"
+        ],
+        "left_nonzero": 12288,
+        "right_storage": "sparse",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(7,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(2048,5)"
+        ],
+        "right_nonzero": 3584,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(6,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(7,9)"
+        ],
+        "output_components": 42,
+        "output_nonzero": 42,
+        "canonical_terms": 193623,
+        "canonical_sha256": "ebad4a74953128e949afb442c121cb0e409277254bf17ebce522ee09f9a7403a",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "grouped-single-sparse",
+        "5"
+      ]
+    },
+    {
+      "id": "grouped-interleaved-dense",
+      "case": "grouped-interleaved-dense",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "grouped-interleaved-dense",
+        "workload": "grouped-interleaved",
+        "right_storage_pattern": "dense",
+        "iterations": 2,
+        "parallelism": "serial",
+        "input_sha256": "ee158284fc7745bc0e9f75a30824ed3d7fedf7dbb91f6be19e052f190de5b4f1",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(1024,5)"
+        ],
+        "left_nonzero": 16384,
+        "right_storage": "dense",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(1024,5)"
+        ],
+        "right_nonzero": 4096,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,9)"
+        ],
+        "output_components": 64,
+        "output_nonzero": 64,
+        "canonical_terms": 589956,
+        "canonical_sha256": "7a3734e8eaaa33429487db5726a8b8462b44ed862968be05c33acc6c1ddeddf7",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "grouped-interleaved-dense",
+        "2"
+      ]
+    },
+    {
+      "id": "grouped-interleaved-sparse",
+      "case": "grouped-interleaved-sparse",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "grouped-interleaved-sparse",
+        "workload": "grouped-interleaved",
+        "right_storage_pattern": "sparse-flat-mod-4",
+        "iterations": 10,
+        "parallelism": "serial",
+        "input_sha256": "297b2ea6870e9f8c27e99ead11323de86d22e7648f794c53f10a711b3f4b8769",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(1024,5)"
+        ],
+        "left_nonzero": 16384,
+        "right_storage": "sparse",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(1024,5)"
+        ],
+        "right_nonzero": 1024,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,0)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(4,9)"
+        ],
+        "output_components": 64,
+        "output_nonzero": 64,
+        "canonical_terms": 147588,
+        "canonical_sha256": "265c90f1360ff2b4ff07985c8996a3a49b8890e8e18c161ca9e615c48402dedb",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "grouped-interleaved-sparse",
+        "10"
+      ]
+    },
+    {
+      "id": "selector-dense",
+      "case": "selector-dense",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "selector-dense",
+        "workload": "signed-permutation-selector",
+        "right_storage_pattern": "dense",
+        "iterations": 10,
+        "parallelism": "serial",
+        "input_sha256": "0690d025c800c284949cb77a3f7116cba534e7bc90345a194638b41fdbb78486",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,5)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,30)"
+        ],
+        "left_nonzero": 32,
+        "right_storage": "dense",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,5)"
+        ],
+        "right_nonzero": 2048,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,30)"
+        ],
+        "output_components": 2048,
+        "output_nonzero": 2048,
+        "canonical_terms": 8190,
+        "canonical_sha256": "4d1ed25f61ce1ac533ea3ba3bfc6733c646457c3e89d1f360a3dd3753949b429",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "selector-dense",
+        "10"
+      ]
+    },
+    {
+      "id": "selector-sparse",
+      "case": "selector-sparse",
+      "engine": "spenso",
+      "variant": "param-tensor-contract",
+      "contract": "spenso-paramtensor-contraction-v1",
+      "tool_ids": [
+        "driver"
+      ],
+      "inputs": {},
+      "expected": {
+        "case": "selector-sparse",
+        "workload": "signed-permutation-selector",
+        "right_storage_pattern": "sparse-flat-mod-4",
+        "iterations": 50,
+        "parallelism": "serial",
+        "input_sha256": "6ea49c7d1b3f916ce3a0f0ca34cd33b704d4c9875d632e4f5aee955eb5a5fada",
+        "left_storage": "dense",
+        "left_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,5)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,30)"
+        ],
+        "left_nonzero": 32,
+        "right_storage": "sparse",
+        "right_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,5)"
+        ],
+        "right_nonzero": 512,
+        "output_storage": "dense",
+        "output_slots": [
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,7)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(8,9)",
+          "spenso::{spenso::representation,spenso::self_dual}::euc(32,30)"
+        ],
+        "output_components": 2048,
+        "output_nonzero": 512,
+        "canonical_terms": 2046,
+        "canonical_sha256": "3445a8b3e254865d60bc16c7d629c28f272ee4b36170bc3f6df168f2dca22ab6",
+        "validated_output": true
+      },
+      "equivalence_fields": [
+        "canonical_sha256",
+        "canonical_terms",
+        "output_components",
+        "output_nonzero",
+        "output_slots",
+        "output_storage",
+        "validated_output"
+      ],
+      "argv": [
+        "{tool:driver}",
+        "selector-sparse",
+        "50"
+      ]
+    }
+  ],
+  "metadata": {
+    "schema_version": 1,
+    "fields": {
+      "x.spenso.call": {
+        "label": "Spenso call",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.spenso.left_shape": {
+        "label": "Left operand shape",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.spenso.right_shape": {
+        "label": "Right operand shape",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.spenso.right_storage": {
+        "label": "Right operand storage",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      },
+      "x.spenso.output_components": {
+        "label": "Output components",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 0
+      },
+      "x.spenso.canonical_terms": {
+        "label": "Expanded output terms",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 0
+      },
+      "x.spenso.timed_iterations": {
+        "label": "Timed iterations per process",
+        "type": "number",
+        "scope": "workload",
+        "semantic": true,
+        "integer": true,
+        "min": 1
+      },
+      "x.spenso.parallelism": {
+        "label": "Symbolic parallelism",
+        "type": "text",
+        "scope": "workload",
+        "semantic": true
+      }
+    },
+    "values": {
+      "operation": "tensor-contraction",
+      "target": "kernel",
+      "purpose": "regression",
+      "topic": [
+        "tensors",
+        "algebra"
+      ],
+      "numeric.precision": "exact",
+      "workload.element_type": "Symbolica Atom (composite ParamTensor component)",
+      "implementation.tool_label": "Spenso (GammaLoop)",
+      "x.spenso.call": "ParamTensor::composite(left).contract(&ParamTensor::composite(right))",
+      "x.spenso.parallelism": "serial"
+    },
+    "cases": {
+      "grouped-single-dense": {
+        "problem.id": "synthetic-spenso-grouped-single-6x2048x7-dense",
+        "x.spenso.left_shape": "[6, 2048]",
+        "x.spenso.right_shape": "[2048, 7] (canonical [7, 2048])",
+        "x.spenso.right_storage": "dense",
+        "x.spenso.output_components": 42,
+        "x.spenso.canonical_terms": 774231,
+        "x.spenso.timed_iterations": 1
+      },
+      "grouped-single-sparse": {
+        "problem.id": "synthetic-spenso-grouped-single-6x2048x7-sparse",
+        "x.spenso.left_shape": "[6, 2048]",
+        "x.spenso.right_shape": "[2048, 7] (canonical [7, 2048])",
+        "x.spenso.right_storage": "sparse (flat % 4 == 0 stored)",
+        "x.spenso.output_components": 42,
+        "x.spenso.canonical_terms": 193623,
+        "x.spenso.timed_iterations": 5
+      },
+      "grouped-interleaved-dense": {
+        "problem.id": "synthetic-spenso-grouped-interleaved-4x4x1024x4-dense",
+        "x.spenso.left_shape": "[4, 4, 1024]",
+        "x.spenso.right_shape": "[4, 1024]",
+        "x.spenso.right_storage": "dense",
+        "x.spenso.output_components": 64,
+        "x.spenso.canonical_terms": 589956,
+        "x.spenso.timed_iterations": 2
+      },
+      "grouped-interleaved-sparse": {
+        "problem.id": "synthetic-spenso-grouped-interleaved-4x4x1024x4-sparse",
+        "x.spenso.left_shape": "[4, 4, 1024]",
+        "x.spenso.right_shape": "[4, 1024]",
+        "x.spenso.right_storage": "sparse (flat % 4 == 0 stored)",
+        "x.spenso.output_components": 64,
+        "x.spenso.canonical_terms": 147588,
+        "x.spenso.timed_iterations": 10
+      },
+      "selector-dense": {
+        "problem.id": "synthetic-spenso-signed-permutation-32x8x8-dense",
+        "x.spenso.left_shape": "[32, 32] signed permutation",
+        "x.spenso.right_shape": "[32, 8, 8] (canonical [8, 8, 32])",
+        "x.spenso.right_storage": "dense",
+        "x.spenso.output_components": 2048,
+        "x.spenso.canonical_terms": 8190,
+        "x.spenso.timed_iterations": 10
+      },
+      "selector-sparse": {
+        "problem.id": "synthetic-spenso-signed-permutation-32x8x8-sparse",
+        "x.spenso.left_shape": "[32, 32] signed permutation",
+        "x.spenso.right_shape": "[32, 8, 8] (canonical [8, 8, 32])",
+        "x.spenso.right_storage": "sparse (flat % 4 == 0 stored)",
+        "x.spenso.output_components": 2048,
+        "x.spenso.canonical_terms": 2046,
+        "x.spenso.timed_iterations": 50
+      }
+    }
+  }
+}
