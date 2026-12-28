@@ -1,0 +1,1836 @@
+{
+  "contracts": {
+    "fixed-point-integrand-v1": {
+      "description": "Finite nonzero integrands agree within the declared tolerance across revisions and requested evaluators",
+      "excluded": [
+        "CLI compilation",
+        "Point caching",
+        "Event processing"
+      ],
+      "included": [
+        "Fresh generated state",
+        "Declared evaluator implementations",
+        "Fixed-point numerical validation"
+      ]
+    }
+  },
+  "created_at": "2026-12-28T21:26:53.090134+00:00",
+  "host": {
+    "available_affinity": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "cpu": "x86_64",
+    "cpu_count": 4,
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "exclusive_cpu_reservation": false,
+    "hostname": "runnervmdxvd2",
+    "load_average_start": [
+      1.224609375,
+      1.16650390625,
+      1.4921875
+    ],
+    "machine": "x86_64",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.42",
+    "python": "3.13.15",
+    "python_executable": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3",
+    "python_sha256": "8b1577236d1a77db304db9fa3515423c3edf836b20ef8102215d77e8f35b3489",
+    "runner_image": "20261129.29.1",
+    "selected_affinity": null,
+    "shared_host": true
+  },
+  "id": "gammaloop-c7faa26de8ad40deedcca92a18ae56520e03cd29-52376733506-1-gl638-overlap-subspace-discovery",
+  "metadata": {
+    "definitions": {
+      "benchmark.definition_version": {
+        "label": "Definition version",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "benchmark.id": {
+        "label": "Benchmark ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.cache": {
+        "label": "Cache regime",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "cold",
+          "warm",
+          "disabled",
+          "mixed"
+        ]
+      },
+      "capture.date": {
+        "label": "Capture date",
+        "scope": "capture",
+        "semantic": false,
+        "type": "date"
+      },
+      "capture.duration": {
+        "label": "Capture duration",
+        "min": 0,
+        "scope": "capture",
+        "semantic": false,
+        "type": "quantity",
+        "unit": "s",
+        "units": [
+          {
+            "factor": 1e-09,
+            "id": "ns",
+            "label": "ns"
+          },
+          {
+            "factor": 1e-06,
+            "id": "us",
+            "label": "us"
+          },
+          {
+            "factor": 0.001,
+            "id": "ms",
+            "label": "ms"
+          },
+          {
+            "factor": 1,
+            "id": "s",
+            "label": "s"
+          },
+          {
+            "factor": 60,
+            "id": "min",
+            "label": "min"
+          }
+        ]
+      },
+      "capture.host": {
+        "label": "Host",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.id": {
+        "label": "Capture ID",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.origin": {
+        "label": "Capture origin",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "measured",
+          "historical-import"
+        ]
+      },
+      "capture.source_revision": {
+        "label": "Measured source revision",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "capture.status": {
+        "label": "Case capture status",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "completed",
+          "failed",
+          "partial",
+          "imported",
+          "planned",
+          "unsupported",
+          "censored",
+          "timeout",
+          "invalid",
+          "not-measured",
+          "censored_timeout"
+        ]
+      },
+      "capture.threads": {
+        "integer": true,
+        "label": "Declared worker threads",
+        "min": 1,
+        "scope": "capture",
+        "semantic": false,
+        "type": "number"
+      },
+      "capture.validation": {
+        "label": "Qualification",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "passed",
+          "failed",
+          "unqualified"
+        ]
+      },
+      "case.id": {
+        "label": "Case ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.source_tool": {
+        "label": "Measured source binding",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.status": {
+        "label": "Way status",
+        "scope": "capture",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "active",
+          "experimental",
+          "retired"
+        ]
+      },
+      "implementation.tool": {
+        "label": "Tool",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.tool_label": {
+        "label": "Tool label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.version": {
+        "label": "Version",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.version_label": {
+        "label": "Version label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.way": {
+        "label": "Way",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "implementation.way_label": {
+        "label": "Way label",
+        "scope": "capture",
+        "semantic": false,
+        "type": "text"
+      },
+      "integration.absolute_accuracy": {
+        "label": "Target absolute accuracy",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.dimension": {
+        "integer": true,
+        "label": "Integration dimension",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.relative_accuracy": {
+        "label": "Target relative accuracy",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "integration.samples": {
+        "integer": true,
+        "label": "Integration sample budget",
+        "min": 1,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "numeric.batch_size": {
+        "integer": true,
+        "label": "Sample batch size",
+        "min": 1,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "numeric.precision": {
+        "label": "Numeric precision",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "f32",
+          "f64",
+          "f128",
+          "arb",
+          "mixed",
+          "exact"
+        ]
+      },
+      "operation": {
+        "label": "Operation",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "diagram-generation",
+          "integrand-generation",
+          "symbolic-simplification",
+          "tensor-contraction",
+          "code-generation",
+          "evaluator-construction",
+          "evaluator-compilation",
+          "sample-evaluation",
+          "integration",
+          "vacuum-evaluation",
+          "renormalization",
+          "event-processing",
+          "drawing",
+          "workspace-build",
+          "serialization",
+          "end-to-end",
+          "vector-transform",
+          "vector-sort",
+          "integer-sum",
+          "threshold-overlap-search",
+          "memory-allocation"
+        ]
+      },
+      "physics.external_legs": {
+        "integer": true,
+        "label": "External legs",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.kind": {
+        "label": "Physics object",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "amplitude",
+          "cross-section",
+          "vacuum",
+          "correlator"
+        ]
+      },
+      "physics.kinematics": {
+        "label": "Kinematic regime",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "physical",
+          "euclidean",
+          "off-shell",
+          "vacuum",
+          "mixed"
+        ]
+      },
+      "physics.loops.amplitude": {
+        "integer": true,
+        "label": "Amplitude loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.loops.fermion": {
+        "integer": true,
+        "label": "Closed fermion loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.loops.forward": {
+        "integer": true,
+        "label": "Forward-graph loops",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.mass_regime": {
+        "label": "Mass regime",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "massless",
+          "massive",
+          "mixed"
+        ]
+      },
+      "physics.model": {
+        "label": "Model",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "physics.observable": {
+        "label": "Physical observable",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "physics.order.qcd": {
+        "integer": true,
+        "label": "QCD perturbative order",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.order.qed": {
+        "integer": true,
+        "label": "QED perturbative order",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      },
+      "physics.problem_id": {
+        "label": "Shared physics problem",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "physics.process": {
+        "label": "Process specification",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "problem.id": {
+        "label": "Shared problem ID",
+        "scope": "workload",
+        "semantic": false,
+        "type": "text"
+      },
+      "purpose": {
+        "label": "Purpose",
+        "scope": "workload",
+        "semantic": false,
+        "type": "enum",
+        "values": [
+          "performance",
+          "regression",
+          "scaling",
+          "correctness",
+          "capability",
+          "diagnostic",
+          "illustrative",
+          "smoke",
+          "stress",
+          "representative"
+        ]
+      },
+      "target": {
+        "label": "Workload target",
+        "scope": "workload",
+        "semantic": true,
+        "type": "enum",
+        "values": [
+          "process",
+          "diagram",
+          "graph",
+          "integrand",
+          "expression",
+          "point",
+          "sample-batch",
+          "integration-run",
+          "kernel",
+          "build",
+          "drawing"
+        ]
+      },
+      "topic": {
+        "label": "Topic",
+        "scope": "workload",
+        "semantic": false,
+        "type": "tags",
+        "values": [
+          "graphs",
+          "integrands",
+          "algebra",
+          "tensors",
+          "evaluation",
+          "integration",
+          "renormalization",
+          "uv",
+          "ir",
+          "thresholds",
+          "sampling",
+          "events",
+          "drawing",
+          "builds",
+          "serialization",
+          "framework",
+          "numerators",
+          "color",
+          "spin",
+          "stability",
+          "memory"
+        ]
+      },
+      "workload.element_type": {
+        "label": "Element type",
+        "scope": "workload",
+        "semantic": true,
+        "type": "text"
+      },
+      "workload.items": {
+        "integer": true,
+        "label": "Workload items",
+        "min": 0,
+        "scope": "workload",
+        "semantic": true,
+        "type": "number"
+      }
+    },
+    "metrics": {},
+    "schema_version": 1,
+    "tasks": {},
+    "values": {
+      "implementation.tool": "gammaloop",
+      "implementation.tool_label": "GammaLoop",
+      "implementation.way": "native",
+      "implementation.way_label": "Native"
+    },
+    "vocabulary_version": 1
+  },
+  "metrics": {
+    "generation_seconds": {
+      "direction": "lower",
+      "result_field": "metrics.generation_seconds",
+      "scope": "Hyperfine 2.0.0 complete generation CLI process including import and state save",
+      "unit": "s"
+    },
+    "warm_runtime_seconds_per_sample.SingleParametric": {
+      "direction": "lower",
+      "result_field": "metrics.warm_runtime_seconds_per_sample.SingleParametric",
+      "scope": "Mean native warmed seconds per sample over the fixed corpus; ten warmup samples excluded",
+      "unit": "s/sample"
+    }
+  },
+  "origin": "measured",
+  "provenance": {
+    "adapter_sha256": "77ceb999d30ea8f259f5b3ee827da82931402154b07fbe494fc304ede819742b",
+    "build": {
+      "baseline": {
+        "context": {
+          "cargo_lock_sha256": "f966425134bd3f540797d94b866fc7c7f8de5ee68b672a35456c52fa33023617",
+          "flake_lock_sha256": "0814b28f33259ac06f1804788e9bf25eac92b1cb452130837febf39049c655b5",
+          "profiles": {
+            "bench": {
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "ci-optim": {
+              "debug": false,
+              "inherits": "dev-optim"
+            },
+            "dev": {
+              "package": {
+                "symbolica": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "dev-optim": {
+              "inherits": "dev",
+              "opt-level": 2,
+              "package": {
+                "*": {
+                  "opt-level": 3
+                },
+                "gammaloop-api": {
+                  "opt-level": 2
+                },
+                "gammaloop-workspace-hack": {
+                  "opt-level": 3
+                },
+                "gammalooprs": {
+                  "opt-level": 2
+                },
+                "symbolica": {
+                  "opt-level": 3
+                }
+              }
+            },
+            "docs": {
+              "debug": false,
+              "inherits": "dev"
+            },
+            "docs-watch": {
+              "debug": false,
+              "inherits": "dev",
+              "package": {
+                "*": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "profiling": {
+              "debug": true,
+              "inherits": "release",
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "release": {
+              "lto": "fat"
+            }
+          },
+          "system": "x86_64-linux"
+        },
+        "package": "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop",
+        "store": {
+          "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop": {
+            "ca": null,
+            "deriver": "/nix/store/y3hnizydvqcdpfh8wypy8zrc1d4d61r1-dyndrv-ci-gammaloop.drv",
+            "narHash": "sha256-q6NE2LyUbXfA25WvwQKlOusuFzTG/eYaq4lYf5Ao9ZY=",
+            "narSize": 550014472,
+            "references": [
+              "/nix/store/604gsr59rj7dzd0nrhp143rpvf7gyiaz-gcc-15.3.0-lib",
+              "/nix/store/lm3pknxi0ipypy3lxh1wmm8wvvavdwrn-glibc-2.42-84",
+              "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15"
+            ],
+            "registrationTime": 1798488942,
+            "signatures": [
+              "nix-ci:dK4yRVIvK7S7Icl3iw/GdRjedtqRhs1K4LUq0SuUC6LU/G3Dg1s3/8Eg1zLqDinEqdURVE5GEsRgyqKN/vAEBg=="
+            ],
+            "storeDir": "/nix/store",
+            "ultimate": false,
+            "version": 1
+          }
+        }
+      },
+      "candidate": {
+        "context": {
+          "cargo_lock_sha256": "f966425134bd3f540797d94b866fc7c7f8de5ee68b672a35456c52fa33023617",
+          "flake_lock_sha256": "0814b28f33259ac06f1804788e9bf25eac92b1cb452130837febf39049c655b5",
+          "profiles": {
+            "bench": {
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "ci-optim": {
+              "debug": false,
+              "inherits": "dev-optim"
+            },
+            "dev": {
+              "package": {
+                "symbolica": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "dev-optim": {
+              "inherits": "dev",
+              "opt-level": 2,
+              "package": {
+                "*": {
+                  "opt-level": 3
+                },
+                "gammaloop-api": {
+                  "opt-level": 2
+                },
+                "gammaloop-workspace-hack": {
+                  "opt-level": 3
+                },
+                "gammalooprs": {
+                  "opt-level": 2
+                },
+                "symbolica": {
+                  "opt-level": 3
+                }
+              }
+            },
+            "docs": {
+              "debug": false,
+              "inherits": "dev"
+            },
+            "docs-watch": {
+              "debug": false,
+              "inherits": "dev",
+              "package": {
+                "*": {
+                  "opt-level": 2
+                }
+              }
+            },
+            "profiling": {
+              "debug": true,
+              "inherits": "release",
+              "lto": "fat",
+              "opt-level": 3
+            },
+            "release": {
+              "lto": "fat"
+            }
+          },
+          "system": "x86_64-linux"
+        },
+        "package": "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop",
+        "store": {
+          "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop": {
+            "ca": null,
+            "deriver": "/nix/store/n5c4577rgh4y7f19agk45f9akv9xzvxg-dyndrv-ci-gammaloop.drv",
+            "narHash": "sha256-JOgGX90LjZtXO/w7u3stpsdz9Vh+UwnGGUAIv+ftTxo=",
+            "narSize": 550014976,
+            "references": [
+              "/nix/store/604gsr59rj7dzd0nrhp143rpvf7gyiaz-gcc-15.3.0-lib",
+              "/nix/store/lm3pknxi0ipypy3lxh1wmm8wvvavdwrn-glibc-2.42-84",
+              "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15"
+            ],
+            "registrationTime": 1798488973,
+            "signatures": [
+              "nix-ci:tUZdyJnQbUJhlGZhAwbkOFNYY1Ht6Kbf6cdDbX2esVNwN93K6TrzYbU4W6U+cJcnWiAiLWSbcwujmTzPpbiTCw=="
+            ],
+            "storeDir": "/nix/store",
+            "ultimate": false,
+            "version": 1
+          }
+        }
+      }
+    },
+    "ci": {
+      "baseline": "e4bc11f7d96a699e2c86db6073d73e9b3717fbee",
+      "candidate": "c7faa26de8ad40deedcca92a18ae56520e03cd29",
+      "event": "push",
+      "framework_revision": "ac45d98d00d78238b302a6a74589bf2e62552ea6",
+      "pr": null,
+      "repository": "alphal00p/gammaloop",
+      "repository_url": "https://github.com/alphal00p/gammaloop",
+      "run_attempt": 1,
+      "run_id": 52376733506
+    },
+    "ci_gate": {
+      "identity": {
+        "baseline": {
+          "commit": "e4bc11f7d96a699e2c86db6073d73e9b3717fbee",
+          "config_sha256": "b3f1bdc7e4518a3e51581275e55a8a4ba918eb0f98f46151d7814e9e8fe7f1da",
+          "corpus_sha256": "ccb1b1a489568f10774bc4723701de004b0f9715d67187176913d646d3f28e05",
+          "fixture_sha256": "5c28481f1995a05c11a28a95ca1dd5e81c58ba2e7a446eab71b2c9b0deb13d8c"
+        },
+        "candidate": {
+          "commit": "c7faa26de8ad40deedcca92a18ae56520e03cd29",
+          "config_sha256": "b3f1bdc7e4518a3e51581275e55a8a4ba918eb0f98f46151d7814e9e8fe7f1da",
+          "corpus_sha256": "ccb1b1a489568f10774bc4723701de004b0f9715d67187176913d646d3f28e05",
+          "fixture_sha256": "5c28481f1995a05c11a28a95ca1dd5e81c58ba2e7a446eab71b2c9b0deb13d8c"
+        }
+      },
+      "phase": "discovery",
+      "policy": {
+        "budget_seconds": 240,
+        "correctness_tolerance": {
+          "absolute": 1e-14,
+          "relative": 1e-09
+        },
+        "metric_families": [
+          "evaluator_build_seconds",
+          "warm_runtime_seconds_per_sample"
+        ],
+        "output_groups": [
+          "SingleParametric"
+        ],
+        "pairs": 5,
+        "reference_group": "SingleParametric",
+        "schema_version": 1,
+        "screening_policy": "v2",
+        "thresholds": {
+          "generation_seconds": [
+            0.2,
+            0.5
+          ],
+          "warm_runtime_seconds_per_sample.SingleParametric": [
+            0.15,
+            1e-06
+          ]
+        }
+      },
+      "report": {
+        "certified_zero_components": 0,
+        "confirmation_required": 0,
+        "correctness_mismatches": 0,
+        "identity_mismatch": 0,
+        "invalid_input": 0,
+        "metrics": {
+          "generation_seconds": {
+            "discovery": {
+              "absolute_threshold": 0.5,
+              "baseline_median": 4.576297015,
+              "candidate_median": 4.574413349,
+              "median_absolute_delta": 0.008461896000000024,
+              "median_relative_delta": 0.0018562088803495413,
+              "pair_count": 5,
+              "paired_absolute_noise": 0.03664028550839997,
+              "paired_noise": 0.007993647225467321,
+              "relative_threshold": 0.2,
+              "slower_pairs": 4,
+              "status": 0
+            },
+            "status": 0
+          },
+          "warm_runtime_seconds_per_sample.SingleParametric": {
+            "discovery": {
+              "absolute_threshold": 1e-06,
+              "baseline_median": 0.001967428030579795,
+              "candidate_median": 0.001958499104424019,
+              "median_absolute_delta": 2.94996323097884e-06,
+              "median_relative_delta": 0.001508508872949621,
+              "pair_count": 5,
+              "paired_absolute_noise": 2.4804683999034328e-05,
+              "paired_noise": 0.012633380181398172,
+              "relative_threshold": 0.15,
+              "slower_pairs": 3,
+              "status": 0
+            },
+            "status": 0
+          }
+        },
+        "schema_version": 2,
+        "status": 0,
+        "strict_correctness_mismatches": 0
+      }
+    },
+    "controller_source_sha256": "8efc6a304bdf8766df92502508c493f4c0eb5bf85c5130c13d635cebb7ed6525",
+    "workloads": {
+      "gl638-overlap-subspace": {
+        "sha256": "5c28481f1995a05c11a28a95ca1dd5e81c58ba2e7a446eab71b2c9b0deb13d8c"
+      }
+    }
+  },
+  "records": [
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/0/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/0/baseline/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "baseline",
+        "--commit",
+        "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 7980833721,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.499532107,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.0019555491411930403
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/0-baseline-generation.json",
+        "record": "records/0-baseline.json"
+      },
+      "repeat": 0,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.561794962,
+          "generation_evaluator_symbolica_seconds": 0.259999946,
+          "generation_peak_ram_bytes": 186511360,
+          "generation_sampled_peak_ram_bytes": 180305920,
+          "generation_total_seconds": 4.304254264,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019521042476529163,
+              0.0019993514798048047,
+              0.0019369661110661268,
+              0.001933774726248313
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              375,
+              363,
+              388,
+              383
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.499532107,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.0019555491411930403
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:26:53.092584+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/0/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/0/candidate/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "candidate",
+        "--commit",
+        "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8081317315,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.574413349,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001958499104424019
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/0-candidate-generation.json",
+        "record": "records/0-candidate.json"
+      },
+      "repeat": 0,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.57385401,
+          "generation_evaluator_symbolica_seconds": 0.264501261,
+          "generation_peak_ram_bytes": 184680448,
+          "generation_sampled_peak_ram_bytes": 175878144,
+          "generation_total_seconds": 4.380749325,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.001946384283858859,
+              0.002018934709957326,
+              0.001930899376315789,
+              0.0019377780475641026
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              366,
+              377,
+              380,
+              391
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.574413349,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001958499104424019
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:01.074648+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/1/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/1/candidate/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "candidate",
+        "--commit",
+        "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8032896175,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.572753955,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001977119382290185
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/1-candidate-generation.json",
+        "record": "records/1-candidate.json"
+      },
+      "repeat": 1,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.57749315,
+          "generation_evaluator_symbolica_seconds": 0.263671421,
+          "generation_peak_ram_bytes": 180621312,
+          "generation_sampled_peak_ram_bytes": 174989312,
+          "generation_total_seconds": 4.377415582,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019610599887387387,
+              0.0020226569382882876,
+              0.001954855398577525,
+              0.001969905203556188
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              368,
+              362,
+              374,
+              377
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.572753955,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001977119382290185
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:09.157101+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/1/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/1/baseline/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "baseline",
+        "--commit",
+        "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8084559238,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.634310752,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001973645069707131
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/1-baseline-generation.json",
+        "record": "records/1-baseline.json"
+      },
+      "repeat": 1,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.590828346,
+          "generation_evaluator_symbolica_seconds": 0.265311188,
+          "generation_peak_ram_bytes": 187826176,
+          "generation_sampled_peak_ram_bytes": 180441088,
+          "generation_total_seconds": 4.437348663,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019748203253753755,
+              0.0020357216254504504,
+              0.0019374600786774628,
+              0.001946578249325236
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              361,
+              361,
+              384,
+              382
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.634310752,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001973645069707131
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:17.190987+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/2/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/2/baseline/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "baseline",
+        "--commit",
+        "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8033085421,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.577278736,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001971737598635807
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/2-baseline-generation.json",
+        "record": "records/2-baseline.json"
+      },
+      "repeat": 2,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.58633675,
+          "generation_evaluator_symbolica_seconds": 0.263307387,
+          "generation_peak_ram_bytes": 187596800,
+          "generation_sampled_peak_ram_bytes": 179654656,
+          "generation_total_seconds": 4.381316976,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.001959246454204204,
+              0.0020274815731981984,
+              0.0019555126309388337,
+              0.0019447097362019915
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              366,
+              367,
+              378,
+              377
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.577278736,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001971737598635807
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:25.276515+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/2/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/2/candidate/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "candidate",
+        "--commit",
+        "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8081596697,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.610454166,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.0019515318486672654
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/2-candidate-generation.json",
+        "record": "records/2-candidate.json"
+      },
+      "repeat": 2,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.600626021,
+          "generation_evaluator_symbolica_seconds": 0.265317679,
+          "generation_peak_ram_bytes": 184119296,
+          "generation_sampled_peak_ram_bytes": 176467968,
+          "generation_total_seconds": 4.4130220510000004,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019608446054054053,
+              0.0020036268832582583,
+              0.0019191301865721998,
+              0.0019225257194331984
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              367,
+              366,
+              389,
+              386
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.610454166,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.0019515318486672654
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:33.310494+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/3/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/3/candidate/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "candidate",
+        "--commit",
+        "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8033182920,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.567160052,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.0019874069226547787
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/3-candidate-generation.json",
+        "record": "records/3-candidate.json"
+      },
+      "repeat": 3,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.561676128,
+          "generation_evaluator_symbolica_seconds": 0.261037716,
+          "generation_peak_ram_bytes": 182804480,
+          "generation_sampled_peak_ram_bytes": 175218688,
+          "generation_total_seconds": 4.371246538,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019668324351351353,
+              0.002049055779523809,
+              0.001964519150071123,
+              0.0019692203258890465
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              370,
+              354,
+              375,
+              377
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.567160052,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.0019874069226547787
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:41.393022+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/3/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/3/baseline/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "baseline",
+        "--commit",
+        "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8031006707,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.558698156,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001967428030579795
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/3-baseline-generation.json",
+        "record": "records/3-baseline.json"
+      },
+      "repeat": 3,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.595971472,
+          "generation_evaluator_symbolica_seconds": 0.262180541,
+          "generation_peak_ram_bytes": 188395520,
+          "generation_sampled_peak_ram_bytes": 180592640,
+          "generation_total_seconds": 4.375371212,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.001941480081578947,
+              0.0020206202889639637,
+              0.0019519557846372688,
+              0.0019556559671390014
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              380,
+              365,
+              378,
+              382
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.558698156,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001967428030579795
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:49.427439+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/4/baseline",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/4/baseline/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "baseline",
+        "--commit",
+        "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8081818672,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.576297015,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.001965118202216766
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/4-baseline-generation.json",
+        "record": "records/4-baseline.json"
+      },
+      "repeat": 4,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.596564523,
+          "generation_evaluator_symbolica_seconds": 0.261728383,
+          "generation_peak_ram_bytes": 187338752,
+          "generation_sampled_peak_ram_bytes": 179617792,
+          "generation_total_seconds": 4.389879655,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019519075368421052,
+              0.002033205398273273,
+              0.0019419909894736842,
+              0.0019333688842780024
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              378,
+              362,
+              380,
+              384
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.576297015,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.001965118202216766
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:27:57.459420+00:00",
+      "status": "completed",
+      "task": "baseline",
+      "variant": "baseline"
+    },
+    {
+      "case": "gl638-overlap-subspace",
+      "command": [
+        "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/adapter.py",
+        "sample",
+        "--fixture",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace-suite/fixture.json",
+        "--binary",
+        "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+        "--work-dir",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/4/candidate",
+        "--result",
+        "/home/runner/work/_temp/performance-private-52376733506-1/gl638-overlap-subspace/discovery/4/candidate/result.json",
+        "--deadline",
+        "4613.306974572",
+        "--side",
+        "candidate",
+        "--commit",
+        "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+      ],
+      "contract": "fixed-point-integrand-v1",
+      "duration_ns": 8029242850,
+      "engine": "gammaloop",
+      "environment": {
+        "GAMMABENCH_PRIVATE_TRIAL": "1",
+        "OMP_NUM_THREADS": "1",
+        "RAYON_NUM_THREADS": "1"
+      },
+      "inputs_sha256": {
+        "card": "787160b0f108382d6eaeb937103cf135f3bc675575d98738b8b07d84f671a12b",
+        "fixture": "af877ca55df22f5e9c252bf3adf60fd02d7c980a00995f6bc6c78c4a2da4522f",
+        "input-0": "c7cbe49c051b2f1560112bacbdec2dc5058d341f389c6558c76c3bb41bbec1fe"
+      },
+      "metrics": {
+        "generation_seconds": 4.583124611,
+        "warm_runtime_seconds_per_sample.SingleParametric": 0.0019513376352986592
+      },
+      "phase": "measure",
+      "raw": {
+        "generation": "records/4-candidate-generation.json",
+        "record": "records/4-candidate.json"
+      },
+      "repeat": 4,
+      "result": {
+        "metadata": {
+          "evaluator_count": 25,
+          "generation_evaluator_compile_seconds": 0.0,
+          "generation_evaluator_spenso_seconds": 2.634326533,
+          "generation_evaluator_symbolica_seconds": 0.263211341,
+          "generation_peak_ram_bytes": 180830208,
+          "generation_sampled_peak_ram_bytes": 175280128,
+          "generation_total_seconds": 4.391345241,
+          "runtime_seconds_per_point": {
+            "SingleParametric": [
+              0.0019302412489489488,
+              0.002015261843527739,
+              0.0019270214645074224,
+              0.0019328259842105264
+            ]
+          },
+          "samples_per_point": {
+            "SingleParametric": [
+              369,
+              371,
+              381,
+              387
+            ]
+          }
+        },
+        "metrics": {
+          "generation_seconds": 4.583124611,
+          "warm_runtime_seconds_per_sample": {
+            "SingleParametric": 0.0019513376352986592
+          }
+        },
+        "outputs": {
+          "SingleParametric": [
+            0.0014329343079700634,
+            0.0016362844445607597,
+            -2.8947129000612783e-05,
+            -2.9859104269497797e-05,
+            -9.744012331132997e-06,
+            2.0805234168585003e-05,
+            -0.0008850853185849163,
+            0.003271907543139832
+          ]
+        }
+      },
+      "returncode": 0,
+      "started_at": "2026-12-28T21:28:05.542184+00:00",
+      "status": "completed",
+      "task": "candidate",
+      "variant": "candidate"
+    }
+  ],
+  "schedule": {
+    "pairing_id": "gammaloop-c7faa26de8ad40deedcca92a18ae56520e03cd29-52376733506-1-gl638-overlap-subspace-discovery",
+    "repeats": 5,
+    "selected_tasks": [
+      "baseline",
+      "candidate"
+    ],
+    "warmups": 0
+  },
+  "schema_version": 1,
+  "status": "completed",
+  "suite_id": "gammaloop-ci-gl638-overlap-subspace",
+  "tools": {
+    "baseline": {
+      "kind": "executable",
+      "path": "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+      "sha256": "f65967f1b986851455af0cefa6e03204f622f40b1abf54945ef24fc9c5e93b13",
+      "tool_path": "/nix/store/3ngvnlkz5iy0n3r2vmspmcq2lc0jmbda-dyndrv-ci-gammaloop/bin/gammaloop",
+      "version": "e4bc11f7d96a699e2c86db6073d73e9b3717fbee"
+    },
+    "candidate": {
+      "kind": "executable",
+      "path": "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+      "sha256": "f4e8da85f46a4f67fdfb1862d99c2edc80af9ed4dfe6b1215225ff4bfea173f5",
+      "tool_path": "/nix/store/3hhyn9spk30sy8a0f5ykb97zh4n4hqqx-dyndrv-ci-gammaloop/bin/gammaloop",
+      "version": "c7faa26de8ad40deedcca92a18ae56520e03cd29"
+    },
+    "hyperfine": {
+      "kind": "executable",
+      "path": "/nix/store/9ik81ccnqn0jlyx9qlcm767k1h09ydhd-hyperfine-2.0.0/bin/hyperfine",
+      "sha256": "9b06d88ff2c903bfb07c3c5608c1ca978ada941b0190039a50d73f6379b7363b",
+      "tool_path": "/nix/store/9ik81ccnqn0jlyx9qlcm767k1h09ydhd-hyperfine-2.0.0/bin/hyperfine",
+      "version": "2.0.0"
+    },
+    "python": {
+      "kind": "executable",
+      "path": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3",
+      "sha256": "8b1577236d1a77db304db9fa3515423c3edf836b20ef8102215d77e8f35b3489",
+      "tool_path": "/nix/store/wj1f56qky4pmjc7l0r6b6l7whnnw7hp6-python3-3.13.15/bin/python3.13",
+      "version": "3.13.15"
+    }
+  },
+  "validation": {
+    "equivalence": [],
+    "status": "passed",
+    "tasks": {
+      "baseline": {
+        "method": "numeric-tolerance-v1",
+        "reason": "",
+        "status": "passed"
+      },
+      "candidate": {
+        "method": "numeric-tolerance-v1",
+        "reason": "",
+        "status": "passed"
+      }
+    }
+  }
+}
